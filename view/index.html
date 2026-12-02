@@ -406,6 +406,46 @@ ul.why li span:first-child{border:0!important;background:none!important;width:au
   .dash .card-vecinos{order:1;margin-left:0;margin-right:7px}
   .dash .card-mapa{order:2;margin-right:0;margin-left:7px}
 }
+.mc-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  border-radius: 12px;
+  transition: transform 0.2s;
+}
+.mc-box:hover {
+  transform: scale(1.02);
+}
+/* ===== Resultados ===== */
+.res-sub{margin:0 0 12px;font-size:13px;color:var(--mu)}
+table.res th{vertical-align:bottom;white-space:nowrap}
+table.res th small,table.res td small{display:block;font-weight:400;text-transform:none;letter-spacing:0;font-size:11px;color:var(--mu);margin-top:2px}
+table.res td{vertical-align:middle;padding:12px 14px}
+table.res td:first-child{font-weight:600;min-width:170px}
+table.res .m{font-weight:700;font-variant-numeric:tabular-nums;margin-bottom:4px}
+.mbar{height:6px;border-radius:99px;background:var(--bd);overflow:hidden;min-width:90px}
+.mbar i{display:block;height:100%;border-radius:99px;background:var(--dot)}
+table.res tr.best .mbar i{background:var(--pri)}
+table.res tr.best td:first-child::before{content:none}
+.gloss{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
+.gloss div{border-left:3px solid var(--pri);padding:2px 10px;font-size:12.5px}
+.gloss b{display:block;margin-bottom:2px}
+.gloss span{color:var(--mu)}
+
+/* ===== Matriz de confusión ===== */
+.cm{display:grid;grid-template-columns:110px 1fr 1fr;gap:8px;max-width:640px;margin:0 auto;align-items:stretch}
+.cm .ch{text-align:center;font-size:12px;font-weight:700;color:var(--mu);padding-bottom:2px}
+.cm .rh{display:flex;align-items:center;justify-content:flex-end;text-align:right;font-size:12px;font-weight:700;color:var(--mu);padding-right:8px}
+.mc-box b{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.mc-box span{font-size:11px;text-transform:uppercase;font-weight:700;margin-top:4px}
+.mc-box em{font-size:11.5px;font-style:normal;opacity:.75;margin-top:2px;text-align:center}
+.mc-box.tn{background:rgba(5,150,105,.1);border:1px solid rgba(5,150,105,.3);color:var(--ok)}
+.mc-box.tp{background:rgba(5,150,105,.2);border:1px solid rgba(5,150,105,.5);color:var(--ok)}
+.mc-box.fp{background:rgba(217,119,6,.1);border:1px solid rgba(217,119,6,.3);color:var(--wa)}
+.mc-box.fn{background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.3);color:var(--bad)}
+@media(max-width:600px){.cm{grid-template-columns:70px 1fr 1fr}.mc-box b{font-size:22px}}
 </style>
 </head>
 <body>
@@ -468,6 +508,35 @@ ul.why li span:first-child{border:0!important;background:none!important;width:au
     <div class="gauge"><div class="pin" id="pin" style="left:10%;"><span id="pv">LOF 1.0</span></div></div>
     <div class="gl"><span>Normal (≈1)</span><span>Alerta</span><span>Muy raro</span></div>
     <div class="act" id="act"><b>Acción:</b> Se permite el acceso.</div>
+        <!-- NUEVA TABLA COMPARATIVA -->
+    <div style="margin-top: 14px; border-top: 1px solid var(--bd); padding-top: 10px;">
+      <table style="width: 100%; font-size: 12px; text-align: left; border-collapse: collapse;">
+        <thead>
+          <tr>
+            <th style="padding: 6px; color: var(--mu); font-weight: normal;">Característica</th>
+            <th style="padding: 6px; color: var(--ok); font-weight: 700;">Habitual (Huella)</th>
+            <th style="padding: 6px; color: var(--bad); font-weight: 700;">Acceso Actual</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="padding: 6px; border-bottom: 1px solid var(--soft);">Hora</td>
+            <td style="padding: 6px; border-bottom: 1px solid var(--soft); color: var(--ok);" id="tbl-hora-home">—</td>
+            <td style="padding: 6px; border-bottom: 1px solid var(--soft); font-weight: bold;" id="tbl-hora-act">—</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px; border-bottom: 1px solid var(--soft);">Dispositivo</td>
+            <td style="padding: 6px; border-bottom: 1px solid var(--soft); color: var(--ok);" id="tbl-disp-home">—</td>
+            <td style="padding: 6px; border-bottom: 1px solid var(--soft); font-weight: bold;" id="tbl-disp-act">—</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px;">Red / IP</td>
+            <td style="padding: 6px; color: var(--ok);">Habitual</td>
+            <td style="padding: 6px; font-weight: bold;" id="tbl-red-act">—</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 
   <div class="card">
@@ -501,14 +570,71 @@ ul.why li span:first-child{border:0!important;background:none!important;width:au
 </div>
 
 <div class="card">
-<div class="step"><svg class="i"><use href="#i-bars"/></svg> Resultados del proyecto <span style="font-weight:500;color:var(--mu);font-size:13px">· prueba: 2 065 accesos, 35 ataques</span></div>
-<div class="sc"><table><thead><tr><th>Método</th><th>AP</th><th>AUC</th><th>Recall</th><th>Precisión</th></tr></thead><tbody>
-<tr><td>Línea base: suma de novedades</td><td>0,211</td><td>0,654</td><td>0,486</td><td>0,104</td></tr>
-<tr><td>LOF con 8 variables (k=20)</td><td>0,021</td><td>0,533</td><td>0,029</td><td>0,010</td></tr>
-<tr class="best"><td>LOF mejorado, novedades ×3 (k=50)</td><td>0,144</td><td>0,694</td><td>0,486</td><td>0,189</td></tr>
-</tbody></table></div>
+  <div class="step"><svg class="i"><use href="#i-bars"/></svg> Resultados del proyecto</div>
+  <p class="res-sub">Prueba con <b>2 065 accesos</b>, de los cuales <b>35 eran ataques reales</b>. Barras más largas = mejor resultado.</p>
+
+  <div class="sc">
+    <table class="res">
+      <thead>
+        <tr>
+          <th>Método</th>
+          <th>AP<small>Calidad de las alertas</small></th>
+          <th>AUC<small>Poder de distinguir</small></th>
+          <th>Recall<small>Ataques atrapados</small></th>
+          <th>Precisión<small>Alertas que eran reales</small></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Línea base<small>Suma de novedades</small></td>
+          <td><div class="m">0,211</div><div class="mbar"><i style="width:21.1%"></i></div></td>
+          <td><div class="m">0,654</div><div class="mbar"><i style="width:65.4%"></i></div></td>
+          <td><div class="m">0,486</div><div class="mbar"><i style="width:48.6%"></i></div></td>
+          <td><div class="m">0,104</div><div class="mbar"><i style="width:10.4%"></i></div></td>
+        </tr>
+        <tr>
+          <td>LOF con 8 variables<small>k = 20</small></td>
+          <td><div class="m">0,021</div><div class="mbar"><i style="width:2.1%"></i></div></td>
+          <td><div class="m">0,533</div><div class="mbar"><i style="width:53.3%"></i></div></td>
+          <td><div class="m">0,029</div><div class="mbar"><i style="width:2.9%"></i></div></td>
+          <td><div class="m">0,010</div><div class="mbar"><i style="width:1%"></i></div></td>
+        </tr>
+        <tr class="best">
+          <td>★ LOF mejorado<small>Novedades ×3, k = 50</small></td>
+          <td><div class="m">0,144</div><div class="mbar"><i style="width:14.4%"></i></div></td>
+          <td><div class="m">0,694</div><div class="mbar"><i style="width:69.4%"></i></div></td>
+          <td><div class="m">0,486</div><div class="mbar"><i style="width:48.6%"></i></div></td>
+          <td><div class="m">0,189</div><div class="mbar"><i style="width:18.9%"></i></div></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="gloss">
+    <div><b>Recall 48,6 %</b><span>De 35 ataques reales, el modelo detectó 17 (casi la mitad).</span></div>
+    <div><b>Precisión 18,9 %</b><span>De cada 100 alertas, unas 19 fueron ataques reales.</span></div>
+    <div><b>AUC 0,694</b><span>Es el más alto: separa mejor lo normal de lo raro (0,5 = azar).</span></div>
+    <div><b>AP 0,144</b><span>Resume la calidad de las alertas. Aquí la línea base (0,211) es mejor.</span></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="step"><b>6</b> Matriz de confusión (modelo LOF mejorado)</div>
+  <div class="cm">
+    <div></div><div class="ch">Predicción: Normal</div><div class="ch">Predicción: Ataque</div>
+    <div class="rh">Real: Normal</div>
+    <div class="mc-box tn"><b>1 957</b><span>Verdaderos negativos</span><em>Normales que dejó pasar</em></div>
+    <div class="mc-box fp"><b>73</b><span>Falsos positivos</span><em>Normales bloqueados por error</em></div>
+    <div class="rh">Real: Ataque</div>
+    <div class="mc-box fn"><b>18</b><span>Falsos negativos</span><em>Ataques que se escaparon</em></div>
+    <div class="mc-box tp"><b>17</b><span>Verdaderos positivos</span><em>Ataques detectados</em></div>
+  </div>
+  <div class="note" style="text-align:center;margin-top:14px">
+    El modelo detectó el <b>48,6 %</b> de los ataques (17 de 35) y lanzó 90 alertas, de las cuales 17 eran reales.
+  </div>
 </div>
 </main>
+
 
 <script src="data/data.js"></script>
 <!-- data/mapa.js define window.MAPA_LAND_D y window.MAPA_BORD_D (ver instrucciones) -->
@@ -561,6 +687,7 @@ var atkIdx = 0, simId = 0;
 // Estado inicial coherente con el usuario seleccionado
 var S = { c: usuarioActivo.pais, a: 0, i: 0, d: 0, h: usuarioActivo.hora };
 $('hora').value = S.h;
+var paisNuevoForzado = null; 
 
 function cancelSim(){
   simId++;
@@ -583,8 +710,18 @@ $('user-select').onchange = function(e) {
   var id = e.target.value;
   if (id === '__atk') return;
   cancelSim();
+  
+  // 1. Limpiar la opción fantasma del ataque si existe
+  var optAtk = $('opt-atk');
+  if (optAtk) optAtk.remove();
+  
+  // 2. Volver a poner al usuario real
   usuarioActivo = usuariosDB.find(function(u) { return u.id === id; });
+  
+  // 3. RESETEAR TODO a su estado normal
   S = { c: usuarioActivo.pais, a: 0, i: 0, d: 0, h: usuarioActivo.hora };
+  paisNuevoForzado = null; // Borrar el forzado del simulador
+  
   $('hora').value = usuarioActivo.hora;
   render();
 };
@@ -617,7 +754,8 @@ function score(q){
 // CORREGIDO: primero estandarizar con el scaler y DESPUÉS multiplicar por el peso,
 // igual que en exportar_para_html.py (X_fit = normales[:, sin_cont] * pesos).
 function buildQuery(){
-  var pais = (S.c === usuarioActivo.pais) ? 0 : 1;
+ var pais = (paisNuevoForzado !== null) ? paisNuevoForzado : ((S.c === usuarioActivo.pais) ? 0 : 1);
+  
   var t = 2*Math.PI*S.h/24;
   var q_raw = {
     hora_sin: Math.sin(t), hora_cos: Math.cos(t), login_ok: 1,
@@ -744,6 +882,25 @@ function drawMap(lvl,col){
 }
 $('mapsvg').onclick=function(e){ var g=e.target.closest('[data-c]'); if(g) setCountry(g.dataset.c); };
 
+function actualizarTabla(){
+  var dh = Math.abs(S.h - usuarioActivo.hora); dh = Math.min(dh, 24 - dh);
+
+  $('tbl-hora-home').textContent = fh(usuarioActivo.hora) + ' hrs';
+  var th = $('tbl-hora-act');
+  th.textContent = fh(S.h) + ' hrs';
+  th.style.color = dh > 6 ? 'var(--bad)' : 'var(--ok)';
+
+  $('tbl-disp-home').textContent = usuarioActivo.disp;
+  var td = $('tbl-disp-act');
+  td.textContent = S.d ? 'Nuevo / Desconocido' : 'Habitual';
+  td.style.color = S.d ? 'var(--bad)' : 'var(--ok)';
+
+  var tr = $('tbl-red-act');
+  var redNueva = (S.a === 1 || S.i === 1);
+  tr.textContent = redNueva ? 'Nueva / Desconocida' : 'Habitual';
+  tr.style.color = redNueva ? 'var(--bad)' : 'var(--ok)';
+}
+
 function render(){
   var home=(S.c === usuarioActivo.pais);
   var infoHome = getPaisInfo(usuarioActivo.pais);
@@ -796,6 +953,7 @@ function render(){
   var col=['var(--ok)','var(--wa)','var(--bad)'][lvl],qx=40+S.h/24*400,qy=188-((home?0:1)+S.a+S.i+S.d)*43;
   s+='<circle class="pulse" cx="'+qx+'" cy="'+qy+'" r="9" fill="'+col+'" opacity=".35"/><circle cx="'+qx+'" cy="'+qy+'" r="7" fill="'+col+'" stroke="#fff" stroke-width="2"/>';
   $('sv').innerHTML=s;$('ld').style.background=col;drawMap(lvl,col);
+  actualizarTabla();
 }
 
 // CORREGIDO: el simulador reproduce ataques REALES (D.ataques_reales) con el hogar,
@@ -812,7 +970,10 @@ $('btn-simular').onclick = function() {
     if (!o) { o = document.createElement('option'); o.id = 'opt-atk'; o.value = '__atk'; sel.appendChild(o); }
     o.textContent = '⚠ Ataque real: ' + a.id + ' — ' + getPaisInfo(a.home).nombre + ' (' + a.disp + ')';
     sel.value = '__atk';
-    fin = { c: a.pais, a: a.asn_nuevo, i: a.ip_nueva, d: a.dispositivo_nuevo, h: a.hora };
+     fin = { c: a.pais, a: a.asn_nuevo, i: a.ip_nueva, d: a.dispositivo_nuevo, h: a.hora };
+      
+      // ¡AQUÍ ESTÁ LA MAGIA! Forzamos el valor de Python:
+      paisNuevoForzado = a.pais_nuevo; 
   } else {
     var dest = ['US','NO','DE','RU','BR','BO','GB','FR','CA','IN'].find(function(p){ return p !== usuarioActivo.pais; });
     fin = { c: dest, a: 1, i: 1, d: 1, h: 4 };
@@ -843,6 +1004,7 @@ $('btn-simular').onclick = function() {
 
 render();
 })();
+
 </script>
 </body>
 </html>

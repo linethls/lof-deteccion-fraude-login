@@ -64,5 +64,5 @@ print(f"Archivos guardados en: {PROC}")
 
 
 if min(f["Ataques"] for f in filas) < 10:
-    puntos.append("ATENCIÓN: algún bloque tiene menos de 10 ataques; las "
-                  "métricas serán muy ruidosas.")
+    print("ATENCIÓN: algún bloque tiene menos de 10 ataques; "
+          "las métricas serán muy ruidosas.")
