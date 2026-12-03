@@ -1,14 +1,4 @@
-"""Genera view/data/data.js para el demo HTML del LOF.
-
-El modelo del demo replica el que se evaluó en evaluar_final.py:
-- variables: las 6 de "sin_cont" (sin seg_desde_ultimo ni login_ok)
-- se estandariza con el scaler de preparar.py y DESPUÉS se multiplican las
-  novedades por 3 (antes se pesaba primero y el escalador anulaba el x3)
-- LOF con k = 50, ajustado solo con accesos normales de entrenamiento
-- umbral fijado en VALIDACIÓN (percentil 95), como en la Tabla 2
-
-Uso: python view/exportar_para_html.py
-"""
+"""Genera view/data/data.js para el demo HTML del LOF."""
 import json
 import joblib
 import numpy as np
@@ -22,11 +12,10 @@ MODELOS = RAIZ / "modelos"
 SALIDA_JS = RAIZ / "view" / "data" / "data.js"
 
 K = 50
-N_JS = 2000          # puntos de entrenamiento que viajan al navegador
-N_PTS = 400          # puntos del gráfico de vecinos
-N_USUARIOS = 200     # usuarios del selector del demo
+N_JS = 2000
+N_PTS = 400
+N_USUARIOS = 200
 
-# Países que el HTML sabe dibujar (misma lista que PAISES_DB en el JS)
 PAISES_DEMO = {
     "RU", "BO", "NO", "DE", "BR", "US", "GB", "FR", "CA", "IN",
     "UA", "PL", "NL", "RO", "CH", "TH", "DK",
@@ -34,7 +23,22 @@ PAISES_DEMO = {
 
 rng = np.random.default_rng(42)
 
-# 1. Variables (mismo orden que preparar.py)
+def to_python(obj):
+    """Convierte tipos de NumPy a Python nativo para JSON."""
+    if isinstance(obj, dict):
+        return {k: to_python(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [to_python(v) for v in obj]
+    elif isinstance(obj, (np.integer,)):
+        return int(obj)
+    elif isinstance(obj, (np.floating,)):
+        return float(obj)
+    elif isinstance(obj, np.ndarray):
+        return obj.tolist()
+    else:
+        return obj
+
+# 1. Variables
 FEATS = [
     c for c in pd.read_csv(PROC / "features.csv", nrows=0).columns
     if c not in ("y", "usuario", "fecha")
@@ -49,27 +53,26 @@ pesos = np.array([
     for f in feats_sub
 ])
 
-# 2. Datos ya estandarizados por preparar.py (scaler ajustado con entrenamiento)
+# 2. Datos ya estandarizados
 scaler = joblib.load(MODELOS / "scaler.joblib")
 X_tr = np.load(PROC / "X_train_s.npy")
 y_tr = np.load(PROC / "y_train.npy")
 X_va = np.load(PROC / "X_val_s.npy")
 
 normales = X_tr[y_tr == 0]
-X_fit = normales[:, sin_cont] * pesos                 # estandarizar y luego pesar
-raw = normales * scaler.scale_ + scaler.mean_         # valores originales (gráfico)
+X_fit = normales[:, sin_cont] * pesos
+raw = normales * scaler.scale_ + scaler.mean_
 
-# 3. Submuestra para el navegador y LOF sobre ESA submuestra,
-#    para que el umbral sea comparable con lo que calcula el JS
+# 3. Submuestra para el navegador
 n_js = min(N_JS, len(X_fit))
 idx_js = rng.choice(len(X_fit), n_js, replace=False)
 X_js, raw_js = X_fit[idx_js], raw[idx_js]
 
 lof = LocalOutlierFactor(n_neighbors=K, novelty=True, n_jobs=-1).fit(X_js)
 s_va = -lof.score_samples(X_va[:, sin_cont] * pesos)
-THR = float(np.percentile(s_va, 95))                  # fijado en validación
+THR = float(np.percentile(s_va, 95))
 
-# 4. Puntos del gráfico de vecinos: hora y número de novedades (0 a 4)
+# 4. Puntos del gráfico de vecinos (¡CLAVE PARA EL MAPA!)
 col = {f: i for i, f in enumerate(FEATS)}
 nov_cols = [col[f] for f in FEATS if f.endswith(("_nuevo", "_nueva"))]
 train_pts = []
@@ -78,12 +81,11 @@ for i in rng.choice(n_js, min(N_PTS, n_js), replace=False):
     hora = (ang * 24 / (2 * np.pi)) % 24
     train_pts.append([round(float(hora), 2), int(round(raw_js[i, nov_cols].sum()))])
 
-# 5. Usuarios reales para el selector: uno por usuario, solo normales
+# 5. Usuarios reales
 cols = [
     "Login Timestamp", "User ID", "Country", "Device Type",
     "Browser Name and Version", "Is Account Takeover",
 ]
-# keep_default_na=False evita que el país "NA" (Namibia) se lea como vacío
 df_raw = pd.read_csv(
     RAIZ / "datos" / "muestra.csv",
     usecols=cols,
@@ -108,9 +110,7 @@ usuarios_reales = [
     for (_, r), t in zip(muestra.iterrows(), ts)
 ]
 
-# 6. Ataques REALES (toma de cuenta confirmada) para el simulador.
-#    Se reproducen con las variables que calculó variables.py, así el demo
-#    puntúa exactamente lo que vio el modelo.
+# 6. Ataques REALES
 feat_df = pd.read_csv(PROC / "features.csv", dtype={"usuario": str})
 full = pd.read_csv(
     RAIZ / "datos" / "muestra.csv",
@@ -119,7 +119,6 @@ full = pd.read_csv(
     keep_default_na=False,
 )
 full["Login Timestamp"] = pd.to_datetime(full["Login Timestamp"])
-# Mismo orden que usó variables.py, para que cada fila coincida con features.csv
 full = full.sort_values(["User ID", "Login Timestamp"]).reset_index(drop=True)
 assert (full["User ID"].values == feat_df["usuario"].values).all(), \
     "muestra.csv y features.csv no están alineados"
@@ -130,20 +129,20 @@ for c in NOV:
     full[c] = feat_df[c].values
 
 normal = full[full["y"] == 0]
-primero = normal.groupby("User ID").first()           # dispositivo y hora habituales
+primero = normal.groupby("User ID").first()
 hogar = normal.groupby("User ID")["Country"].agg(lambda s: s.mode().iloc[0])
 
 ataques_reales, descartados = [], 0
 for _, r in full[full["y"] == 1].iterrows():
     u = r["User ID"]
-    if u not in hogar.index:                          # usuario sin accesos normales
+    if u not in hogar.index:
         descartados += 1
         continue
     h_pais, a_pais = hogar[u], r["Country"]
     if h_pais not in PAISES_DEMO or a_pais not in PAISES_DEMO:
         descartados += 1
-        continue                                      # el mapa no sabe dibujarlo
-    if int(r["pais_nuevo"]) != int(a_pais != h_pais): # el demo deduce país nuevo así
+        continue
+    if int(r["pais_nuevo"]) != int(a_pais != h_pais):
         descartados += 1
         continue
     t, t0 = r["Login Timestamp"], primero.loc[u, "Login Timestamp"]
@@ -175,11 +174,14 @@ datos = {
     "X_train_s": X_js.round(4).tolist(),
     "k": K,
     "THR": THR,
-    "trainPts": train_pts,
+    "trainPts": train_pts,  # ¡Asegurado!
     "n_train_total": int(len(X_fit)),
     "usuarios_reales": usuarios_reales,
     "ataques_reales": ataques_reales,
 }
+
+datos = to_python(datos)
+
 js = (
     "// Generado automáticamente por exportar_para_html.py\n"
     "window.LOF_DATA = " + json.dumps(datos) + ";\n"

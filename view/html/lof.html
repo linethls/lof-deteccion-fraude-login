@@ -1,0 +1,140 @@
+<!-- view/html/lof.html -->
+<div class="lof-grid">
+  <div class="card">
+    <div class="step"><b>1</b> ¿Qué dice el modelo LOF?</div>
+    <div class="route">
+      <div class="c"><span id="rf-flag">🌍</span><b id="rf-name">—</b><br><small>Hogar</small></div>
+      <div class="ln" id="ln"></div>
+      <div class="c"><span id="rf">🌍</span><b id="rn">—</b><br><small>Acceso actual</small></div>
+    </div>
+    <div class="verdict v-ok" id="vd">
+      <div class="ico" id="vi"><svg class="i"><use href="#i-shield-ok"/></svg></div>
+      <h2 id="vt">Acceso normal</h2>
+      <p id="vs">Se parece a cómo entra el usuario normalmente.</p>
+    </div>
+    <div class="gauge"><div class="pin" id="pin" style="left:10%;"><span id="pv">LOF 1.0</span></div></div>
+    <div class="gl"><span>Normal (≈1)</span><span>Alerta</span><span>Muy raro</span></div>
+    <div class="act" id="act"><b>Acción:</b> Se permite el acceso.</div>
+
+    <!-- Tabla comparativa -->
+    <div class="cmp">
+      <table>
+        <thead>
+          <tr>
+            <th>Característica</th>
+            <th class="ok">Habitual (Huella)</th>
+            <th class="bad">Acceso Actual</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Hora</td>
+            <td class="home" id="tbl-hora-home">—</td>
+            <td class="act-v" id="tbl-hora-act">—</td>
+          </tr>
+          <tr>
+            <td>Dispositivo</td>
+            <td class="home" id="tbl-disp-home">—</td>
+            <td class="act-v" id="tbl-disp-act">—</td>
+          </tr>
+          <tr>
+            <td>Red / IP</td>
+            <td class="home">Habitual</td>
+            <td class="act-v" id="tbl-red-act">—</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="step"><b>2</b> ¿Por qué lo marcó?</div>
+    <ul class="why" id="why"></ul>
+  </div>
+</div>
+
+<div class="card card-vecinos">
+  <div class="step"><b>3</b> Mapa de vecinos</div>
+  <div class="mp"><svg viewBox="0 0 450 230" id="sv" role="img" aria-label="Accesos normales y el acceso nuevo" style="position:absolute;inset:0;"></svg></div>
+  <div class="lg"><span><i style="background:var(--dot)"></i>Accesos normales</span><span><i id="ld" style="background:var(--ok)"></i>Acceso nuevo</span></div>
+</div>
+
+<div class="card">
+  <details open>
+    <summary>¿Cómo se calcula el puntaje LOF?</summary>
+    <p>Para cada acceso se buscan sus <b>k = 50 vecinos</b> más parecidos entre los accesos normales. Se compara qué tan apretado es su entorno con el de esos vecinos.</p>
+    <ul>
+      <li><b>≈ 1:</b> está tan «rodeado» como sus vecinos, es normal.</li>
+      <li><b>Mucho mayor que 1:</b> está más aislado que ellos, es sospechoso.</li>
+    </ul>
+    <div class="note" id="disclaimer">Cargando modelo real...</div>
+  </details>
+</div>
+
+<div class="card">
+  <div class="step"><svg class="i"><use href="#i-bars"/></svg> Variantes de LOF: resultados detallados</div>
+  <p class="res-sub">Prueba con <b>2 065 accesos</b>, de los cuales <b>35 eran ataques reales</b>. Barras más largas = mejor resultado.</p>
+
+  <div class="sc">
+    <table class="res">
+      <thead>
+        <tr>
+          <th>Método</th>
+          <th>AP<small>Calidad de las alertas</small></th>
+          <th>AUC<small>Poder de distinguir</small></th>
+          <th>Recall<small>Ataques atrapados</small></th>
+          <th>Precisión<small>Alertas que eran reales</small></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Línea base<small>Suma de novedades</small></td>
+          <td><div class="m">0,211</div><div class="mbar"><i style="width:21.1%"></i></div></td>
+          <td><div class="m">0,654</div><div class="mbar"><i style="width:65.4%"></i></div></td>
+          <td><div class="m">0,486</div><div class="mbar"><i style="width:48.6%"></i></div></td>
+          <td><div class="m">0,104</div><div class="mbar"><i style="width:10.4%"></i></div></td>
+        </tr>
+        <tr>
+          <td>LOF con 8 variables<small>k = 20</small></td>
+          <td><div class="m">0,021</div><div class="mbar"><i style="width:2.1%"></i></div></td>
+          <td><div class="m">0,533</div><div class="mbar"><i style="width:53.3%"></i></div></td>
+          <td><div class="m">0,029</div><div class="mbar"><i style="width:2.9%"></i></div></td>
+          <td><div class="m">0,010</div><div class="mbar"><i style="width:1%"></i></div></td>
+        </tr>
+        <tr class="best">
+          <td>★ LOF mejorado<small>Novedades ×3, k = 50</small></td>
+          <td><div class="m">0,144</div><div class="mbar"><i style="width:14.4%"></i></div></td>
+          <td><div class="m">0,694</div><div class="mbar"><i style="width:69.4%"></i></div></td>
+          <td><div class="m">0,486</div><div class="mbar"><i style="width:48.6%"></i></div></td>
+          <td><div class="m">0,189</div><div class="mbar"><i style="width:18.9%"></i></div></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="gloss">
+    <div><b>Recall 48,6 %</b><span>De 35 ataques reales, el modelo detectó 17 (casi la mitad).</span></div>
+    <div><b>Precisión 18,9 %</b><span>De cada 100 alertas, unas 19 fueron ataques reales.</span></div>
+    <div><b>AUC 0,694</b><span>Es el más alto: separa mejor lo normal de lo raro (0,5 = azar).</span></div>
+    <div><b>AP 0,144</b><span>Resume la calidad de las alertas. Aquí la línea base (0,211) es mejor.</span></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="step"><b>4</b> Matriz de confusión (modelo LOF mejorado)</div>
+  <div class="cm">
+    <div></div><div class="ch">Predicción: Normal</div><div class="ch">Predicción: Ataque</div>
+    <div class="rh">Real: Normal</div>
+    <div class="mc-box tn"><b>1 957</b><span>Verdaderos negativos</span><em>Normales que dejó pasar</em></div>
+    <div class="mc-box fp"><b>73</b><span>Falsos positivos</span><em>Normales bloqueados por error</em></div>
+    <div class="rh">Real: Ataque</div>
+    <div class="mc-box fn"><b>18</b><span>Falsos negativos</span><em>Ataques que se escaparon</em></div>
+    <div class="mc-box tp"><b>17</b><span>Verdaderos positivos</span><em>Ataques detectados</em></div>
+  </div>
+  <div class="note" style="text-align:center;margin-top:14px">
+    El modelo detectó el <b>48,6 %</b> de los ataques (17 de 35) y lanzó 90 alertas, de las cuales 17 eran reales.
+  </div>
+</div>
+
+<!-- ESTA ES LA LÍNEA MÁGICA QUE CARGA TU ARCHIVO JS -->
+<script src="../js/lof.js"></script>
