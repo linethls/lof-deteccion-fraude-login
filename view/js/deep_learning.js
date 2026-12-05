@@ -1,15 +1,11 @@
-/* Deep Learning: lógica propia de este modelo.
-   Cuando esté lista, descomenta y completa:
-
+/* Deep Learning: el iframe avisa de su altura para que crezca con el contenido
+   y la pestaña haga scroll con la página, igual que LOF e Isolation Forest. */
 (function(){
-  var A = window.APP;            // utilidades y estado compartidos (A.ic, A.esc, A.fh, A.datos)
-  A.registrar('dl', {
-    render: function(ctx){       // se llama cada vez que cambia el acceso o el usuario
-      // ctx.S       = { c, a, i, d, h }  país, red, IP, dispositivo, hora
-      // ctx.usuario = dueño de la cuenta   ctx.home = ¿viene de su país habitual?
-      // Devuelve 0 (normal), 1 (sospechoso) o 2 (muy sospechoso).
-      return 0;
-    }
+  var frame = document.querySelector('#tab-dl .dl-frame');
+  if(!frame) return;
+  window.addEventListener('message', function(e){
+    if(e.source !== frame.contentWindow) return;
+    if(!e.data || e.data.tipo !== 'dl-altura') return;
+    frame.style.height = e.data.alto + 'px';
   });
 })();
-*/

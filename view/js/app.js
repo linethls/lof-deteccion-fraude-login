@@ -310,12 +310,28 @@ document.querySelectorAll('.tab').forEach(function(b){
     document.querySelectorAll('.tabpanel').forEach(function(p){
       p.classList.toggle('on', p.id==='tab-'+b.dataset.tab);
     });
+    var ds = $('card-dataset'); if(ds) ds.hidden = (b.dataset.tab !== 'principal');
   };
 });
+
+// Reemplaza los dueños de cuenta y los ataques del simulador (al entrenar con otro CSV)
+function reemplazarUsuarios(usuarios, ataques){
+  cancelSim();
+  var optAtk = $('opt-atk'); if(optAtk) optAtk.remove();
+  usuariosDB = usuarios; atks = ataques || []; atkIdx = 0;
+  usuarioActivo = usuariosDB[0];
+  S = { c: usuarioActivo.pais, a: 0, i: 0, d: 0, h: usuarioActivo.hora };
+  paisNuevoForzado = null;
+  $('hora').value = S.h;
+  renderSelectUsuarios();
+  render();
+}
 
 // API para los modelos (modelos/<carpeta>/<nombre>.js)
 window.APP = {
   ic: ic, esc: esc, fh: fh, getPaisInfo: getPaisInfo, flagHtml: flagHtml, datos: D,
+  paisConocido: function(c){ return Object.prototype.hasOwnProperty.call(PAISES_DB, c); },
+  reemplazarUsuarios: reemplazarUsuarios,
   estado: function(){ return { S:S, usuario:usuarioActivo, paisNuevoForzado:paisNuevoForzado }; },
   registrar: function(id, mod){ modulos[id] = mod; render(); },
   render: render

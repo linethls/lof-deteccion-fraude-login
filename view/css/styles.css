@@ -464,3 +464,33 @@ table.res tr.best td:first-child::before{content:none}
 .hero p{display:block;margin:0;max-width:760px;font-size:13.5px;opacity:.85}
 .hero .tag{margin:0;order:0;flex:none}
 @media(max-width:760px){.hero h1{font-size:21px}.hero .tag{margin-left:68px}}
+/* ===== Dataset de entrenamiento (Inicio) ===== */
+.card[hidden]{display:none!important}
+#card-dataset input[type=file]{font:inherit;font-size:13px;color:var(--tx);max-width:100%}
+#card-dataset input[type=file]::file-selector-button{font:inherit;font-weight:600;font-size:12.5px;border:1px solid var(--bd);background:var(--soft);color:var(--tx);border-radius:8px;padding:7px 12px;margin-right:10px;cursor:pointer}
+#card-dataset input[type=file]::file-selector-button:hover{border-color:var(--pri);color:var(--pri)}
+#card-dataset .ds-cols{margin:0 0 4px;font-size:13px}
+#ds-estado{display:block;margin-top:8px}
+#ds-estado.ds-error{color:var(--bad)}
+.ds-resumen{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px 16px;margin:12px 0 0;padding:10px 0 0;border-top:1px solid var(--bd)}
+.ds-resumen dt{font-size:11px;color:var(--mu);text-transform:uppercase;letter-spacing:.05em}
+.ds-resumen dd{margin:2px 0 0;font-weight:700;font-variant-numeric:tabular-nums}
+.ds-fila{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ds-fila label.l{margin:10px 0 4px}
+.ds-fila select.user-select{flex:none;width:90px}
+.ds-btn{align-self:flex-start;margin-top:14px;font:inherit;font-size:13px;font-weight:700;color:#fff;background:var(--pri);border:0;border-radius:8px;padding:10px 18px;cursor:pointer;transition:opacity .15s}
+.ds-btn:hover:not(:disabled){opacity:.9}
+.ds-btn:disabled{opacity:.45;cursor:not-allowed}
+:root[data-theme="dark"] .ds-btn{color:#0a1a33}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ds-btn{color:#0a1a33}}
+.ds-prog{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.ds-prog:empty{display:none}
+.ds-prog li{display:grid;grid-template-columns:140px 1fr;gap:2px 12px;align-items:center;font-size:12.5px}
+.ds-prog .nm{font-weight:700}
+.ds-prog .st{color:var(--mu)}
+.ds-prog li.run .st{color:var(--pri)}
+.ds-prog li.ok .st{color:var(--ok)}
+.ds-prog li.ok .st::before{content:"✓ "}
+.ds-prog li.err .st{color:var(--bad)}
+.ds-prog progress{grid-column:2;width:100%;height:6px;accent-color:var(--pri)}
+@media(max-width:600px){.ds-prog li{grid-template-columns:1fr}.ds-prog progress{grid-column:1}}

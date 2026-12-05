@@ -5,34 +5,17 @@ var $=function(i){return document.getElementById(i)};
 var A = window.APP, ic = A.ic, esc = A.esc, fh = A.fh;
 var D = A.datos;
 
-var THR = D.THR, K = D.k;
-var X_train = D.X_train_s, N = X_train.length;
+var THR, K, X_train, N, modeloLOF;
 
-$('disclaimer').innerHTML = "Modelo real cargado: <b>" + D.n_train_total + "</b> accesos normales, umbral de alerta = <b>" + THR.toFixed(3) + "</b>.";
-
-function dist(a,b){var s=0;for(var j=0;j<a.length;j++){var d=a[j]-b[j];s+=d*d}return Math.sqrt(s)}
-
-var kd=[], nb=[], lrd=[];
-var Dm = X_train.map(function(a,i){return X_train.map(function(b,j){return i==j?Infinity:dist(a,b)})});
-for(var i=0;i<N;i++){
-  var ix = Dm[i].map(function(d,j){return[d,j]}).sort(function(a,b){return a[0]-b[0]}).slice(0, Math.min(K, N-1));
-  nb[i] = ix.map(function(e){return e[1]});
-  kd[i] = ix[ix.length-1][0];
+// El algoritmo vive en js/entrenamiento.js (ENTRENADOR.crearLOF) para que las métricas
+// de la comparación y este simulador usen exactamente el mismo cálculo.
+function construir(){
+  THR = D.THR; K = D.k; X_train = D.X_train_s; N = X_train.length;
+  modeloLOF = window.ENTRENADOR.crearLOF(X_train, K);
+  $('disclaimer').innerHTML = "Modelo real cargado: <b>" + D.n_train_total + "</b> accesos normales, umbral de alerta = <b>" + THR.toFixed(3) + "</b>.";
 }
-for(var i=0;i<N;i++){
-  var s=0;
-  nb[i].forEach(function(o){ s+=Math.max(kd[o], Dm[i][o]) });
-  lrd[i] = 1/(s/nb[i].length + 1e-12);
-}
-
-function score(q){
-  var d = X_train.map(function(p,i){return[dist(q,p),i]}).sort(function(a,b){return a[0]-b[0]}).slice(0, Math.min(K, N));
-  var s=0, l=0;
-  d.forEach(function(e){ s+=Math.max(kd[e[1]], e[0]) });
-  var lq = 1/(s/d.length + 1e-12);
-  d.forEach(function(e){ l+=lrd[e[1]] });
-  return l/d.length/lq;
-}
+function score(q){ return modeloLOF.score(q); }
+construir();
 
 // Primero estandarizar con el scaler y DESPUÉS multiplicar por el peso,
 // igual que en exportar_para_html.py (X_fit = normales[:, sin_cont] * pesos).
@@ -123,4 +106,6 @@ function render(ctx){
 }
 
 A.registrar('lof', { render: render });
+// Lo llama js/entrenamiento.js cuando se reentrena LOF con un CSV nuevo
+A.lofActualizar = function(){ construir(); A.render(); };
 })();

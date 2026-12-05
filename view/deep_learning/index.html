@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Deep Learning · Autoencoder</title><link rel="stylesheet" href="estilo.css"><script defer src="experimentos.js"></script><script defer src="mapa.js"></script><script defer src="dataset.js"></script><script defer src="app.js"></script></head>
+<body>
+<main>
+<nav class="seg" aria-label="Secciones"><button data-view="datos" aria-pressed="true">1. Dataset</button><button data-view="aprendizaje" aria-pressed="false">2. Entrenamiento</button><button data-view="detector" aria-pressed="false">3. Datos de prueba</button><button data-view="evaluacion" aria-pressed="false">4. Resultados</button></nav>
+<p class="note" id="pageText">Selecciona tu archivo de accesos para empezar.</p>
+
+<section id="datos">
+  <div class="datasetbar" id="fileBanner" hidden><strong id="datasetName"></strong></div>
+  <article class="card" id="embedNotice" hidden><div class="step"><b>1</b> Dataset</div>
+    <p>El CSV se carga una sola vez en la pestaña <strong>Inicio</strong> y sirve para entrenar los tres modelos. Cuando esté listo, aparecerá aquí.</p>
+    <div><button class="primary" id="goInicio" type="button">Ir a Inicio para cargar el CSV</button></div></article>
+  <article class="card" id="uploadBox"><div class="step"><b>1</b> Cargar un archivo CSV</div>
+    <p>CSV de accesos en formato RBA. Se leen hasta 30 000 registros en tu navegador.</p>
+    <details><summary>Columnas necesarias</summary><p>User ID, Login Timestamp, Country, Browser Name and Version, Device Type, Login Successful, Is Account Takeover.</p></details>
+    <div class="controls"><label>Archivo CSV<input type="file" accept=".csv,text/csv" id="csvFile"></label></div>
+    <output id="csvStatus" role="status"></output></article>
+  <article class="card" id="sampleSummary" hidden><div class="step"><b>2</b> Accesos del archivo</div><dl class="sampleCounts" id="prep"></dl></article>
+  <div><button class="primary" hidden data-next="aprendizaje">Continuar al entrenamiento</button></div>
+</section>
+
+<section id="aprendizaje" hidden>
+  <article class="card"><div class="step"><b>1</b> Entrenamiento del autoencoder</div>
+    <p>Elige cuántas épocas entrenar. Los cambios duran hasta que recargues la página.</p>
+    <div class="controls"><label>Épocas por ejecución<select id="extra"><option>1</option><option selected>3</option><option>5</option><option>15</option><option>35</option></select></label><button class="primary" id="fit">Continuar entrenamiento</button></div>
+    <progress id="progress" value="0" max="1"></progress> <output role="status" id="fitStatus"></output>
+    <h3>Curva de aprendizaje en vivo</h3>
+    <p>Verde · error en entrenamiento. Ocre · error en calibración. Cada punto corresponde a una época completada.</p>
+    <canvas id="liveLoss" role="img" aria-label="Error medio por época en entrenamiento y calibración"></canvas>
+    <p id="lossNow"></p>
+    <div id="liveReconstruction" hidden><h3>Reconstrucción durante el ajuste</h3><p id="liveRecord"></p><div id="liveBars"></div></div>
+    <div id="fitReport" hidden><h3>Pérdida durante esta ejecución</h3><div class="scroll"><table><thead><tr><th>Época</th><th>Entrenamiento</th><th>Calibración</th></tr></thead><tbody id="fitLoss"></tbody></table></div></div>
+    <div><button data-next="detector">Ver detección en datos de prueba</button></div>
+  </article>
+  <article class="card"><div class="step"><b>2</b> Reconstrucción por época</div>
+    <p id="trainingContext"></p><p>Elige una época para comparar el acceso original con su reconstrucción.</p>
+    <label for="epoch">Época <output id="epochLabel"></output></label><input id="epoch" type="range" min="1" max="45" value="1"><p id="epochScore" aria-live="polite"></p><div id="epochBars"></div></article>
+  <article class="card"><div class="step"><b>3</b> Error de reconstrucción</div><p class="eyebrow" id="totalEpochs"></p>
+    <canvas id="curve" role="img" aria-label="Error de entrenamiento, calibración y del acceso seleccionado por época"></canvas><p id="lossText"></p></article>
+</section>
+
+<section id="detector" hidden>
+  <article class="card"><div class="step"><b>1</b> Detección por orden de llegada</div>
+    <p>Reproduce los accesos por fecha. El autoencoder evalúa cada intento con su error de reconstrucción.</p>
+    <div class="controls"><label class="speed">Velocidad<select id="speed"><option value="240">Lenta</option><option selected value="100">Normal</option><option value="40">Rápida</option></select></label><button id="play">Reproducir</button><button id="rewind">Volver al inicio</button></div>
+    <progress id="feedProgress" aria-label="Accesos procesados"></progress><p id="playState"></p>
+    <p class="pointKey"><span>● Sin alerta</span><span>● Alerta</span><span>● Toma de cuenta etiquetada</span><span>┃ Umbral</span></p>
+    <div class="plotbox"><canvas id="aePlot" role="img" aria-label="Errores del autoencoder"></canvas></div>
+    <small>Cada punto representa un acceso. La altura separa los puntos para facilitar la lectura. A la derecha del umbral, el modelo emite una alerta.</small>
+    <h3>Últimos registros procesados</h3>
+    <div class="scroll"><table><thead><tr><th>Acceso</th><th>Fecha</th><th>Autoencoder</th><th>Incidente etiquetado</th></tr></thead><tbody id="feed"></tbody></table></div>
+  </article>
+  <div class="actions"><button class="primary" id="editCase">Ingresar mis valores</button><button id="chooseTest">Elegir registro del dataset</button><span>Probar un ejemplo</span><button id="familiar">Acceso habitual</button><button id="changed">Dispositivo y país nuevos</button></div>
+  <article class="card" id="editor" hidden><div class="step"><b>2</b> Configura el inicio de sesión</div>
+    <label class="source">Origen del acceso<select id="source"><option value="manual">Ingresar mis valores</option><option value="dataset">Explorar el dataset</option></select></label>
+    <form id="manual"><div class="fields">
+      <label>País (código de dos letras)<input id="country" required pattern="[A-Za-z]{2}" maxlength="2" list="countries" value="NO"></label><datalist id="countries"></datalist>
+      <label>Navegador y versión<input id="browser" required maxlength="180" list="browsers" value="Chrome Mobile 81.0.4044"></label><datalist id="browsers"></datalist>
+      <label>Dispositivo<select id="device"><option value="mobile">Móvil</option><option value="desktop">Computadora</option><option value="tablet">Tableta</option><option value="unknown">Desconocido</option></select></label>
+      <label>Hora del acceso<input id="hour" type="time" required value="13:00"></label>
+      <label>Resultado del intento<select id="failed"><option value="0">Exitoso</option><option value="1">Fallido</option></select></label>
+      <label>Historial previo<select id="history"><option value="1">Cuenta con accesos anteriores</option><option value="0">Primer acceso de la cuenta</option></select></label></div>
+      <fieldset id="novelty"><legend>¿Qué aparece por primera vez en esta cuenta?</legend><label><input type="checkbox" id="newCountry"> País</label><label><input type="checkbox" id="newBrowser"> Navegador</label><label><input type="checkbox" id="newDevice"> Dispositivo</label></fieldset>
+      <button class="primary" type="submit">Analizar mi acceso</button> <small id="formStatus" role="status"></small></form>
+    <div class="controls" id="examples" hidden><label>Tipo de ejemplo<select id="filter"><option value="all">Todos los accesos</option><option value="alert">Con alerta</option><option value="ordinary">Sin alerta</option><option value="attack">Toma de cuenta etiquetada</option></select></label><label>Acceso de prueba<select id="record"></select></label><button id="next">Siguiente acceso</button><small id="filterNotice" role="status"></small></div>
+  </article>
+  <div class="overview">
+    <article class="card mapcard"><div class="step"><b>3</b> Mapa de accesos</div>
+      <div class="maphead"><p>Cada punto es un acceso de prueba. Selecciona uno para ver su resultado.</p><label>Grupos<select id="k"><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label></div>
+      <canvas id="scatter" role="img" aria-label="Mapa de dos coordenadas latentes. También puedes seleccionar registros con el selector del dataset."></canvas>
+      <div id="mapKey" class="legend"></div><p id="mapInfo" aria-live="polite"></p></article>
+    <article class="card decision"><div class="step"><b>4</b> Decisión del autoencoder</div>
+      <h2 id="verdict" aria-live="polite"></h2><div class="number" id="score"></div><small>Error cuadrático medio</small><p id="why"></p>
+      <label for="pct">Percentil de calibración <b id="pval"></b></label><input type="range" id="pct" min="80" max="99" value="95"><small>Subir el percentil exige más error para activar una alerta.</small>
+      <p id="truth"></p><p id="driver"></p><div><button id="toTraining">Seguir este acceso en entrenamiento</button></div></article>
+  </div>
+  <article class="card" id="detectionStory"><div class="step"><b>5</b> ¿En qué momento se detecta el riesgo?</div>
+    <p>El modelo evalúa cada intento después de saber si el inicio de sesión tuvo éxito.</p>
+    <ol class="guide"><li><strong>Se registra el intento</strong><span id="eventStage"></span></li><li><strong>La red calcula el riesgo de anomalía</strong><span id="modelStage"></span></li><li><strong>Se comprueba el resultado con la etiqueta</strong><span id="labelStage"></span></li></ol>
+    <div><button type="button" id="showIncident" aria-haspopup="dialog">Ver una toma de cuenta detectada</button></div>
+    <dialog id="incidentDialog" aria-labelledby="incidentTitle"><h2 id="incidentTitle"></h2><p id="incidentHint"></p><form method="dialog"><button autofocus>Cerrar</button></form></dialog></article>
+  <article class="card dark"><div class="step"><b>6</b> Cómo viaja este acceso por la red</div>
+    <p class="networkHelp">Diez señales entran por la izquierda. Las tres neuronas centrales las resumen y el lado derecho intenta reconstruirlas.</p>
+    <canvas id="network" role="img" aria-label="Red neuronal de cinco capas con diez entradas, ocho neuronas, tres valores latentes, ocho neuronas y diez salidas"></canvas>
+    <div class="stages"><span>Entrada</span><span>Codificación</span><span>Latente</span><span>Decodificación</span><span>Salida</span></div><p id="latent"></p></article>
+  <article class="card"><div class="step"><b>7</b> Examinar una neurona del codificador</div>
+    <label>Neurona <output id="unitLabel"></output><input id="unit" type="range" min="1" max="8" value="1"></label>
+    <div class="scroll"><table><thead><tr><th>Señal</th><th>Entrada</th><th>Peso</th><th>Producto</th></tr></thead><tbody id="products"></tbody></table></div><p id="activation"></p></article>
+  <article class="card"><div class="step"><b>8</b> ¿Qué le costó reconstruir?</div>
+    <p id="context"></p><p id="leading"></p><div id="finalBars"></div>
+    <details><summary>Ver valores y errores exactos</summary><div class="scroll"><table><thead><tr><th>Señal</th><th>Entrada</th><th>Reconstrucción</th><th>Error al cuadrado</th></tr></thead><tbody id="signals"></tbody></table></div></details></article>
+  <div><button class="primary" data-next="evaluacion">Ver resultados de la prueba</button></div>
+</section>
+
+<section id="evaluacion" hidden>
+  <article class="card"><div class="step"><b>1</b> Métricas del detector</div><p id="evaluationIntro"></p>
+    <div class="scroll"><table><thead><tr><th>Modelo</th><th>Umbral</th><th>Alertas</th><th>% de alertas</th><th>VP</th><th>FP</th><th>FN</th><th>VN</th><th>Precisión</th><th>Sensibilidad</th><th>F1</th><th>AP</th></tr></thead><tbody id="metrics"></tbody></table></div>
+    <details><summary>Cómo leer las métricas</summary><p>VP y FP cuentan alertas con y sin toma de cuenta etiquetada. FN cuenta incidentes que pasaron sin alerta y VN cuenta los demás accesos sin alerta. La precisión indica qué proporción de las alertas corresponde a incidentes. La sensibilidad indica qué proporción de los incidentes se detectó.</p></details>
+    <div><button id="download">Descargar alertas CSV</button></div></article>
+  <div class="resultPair">
+    <article class="card"><div class="step"><b>2</b> Distribución de puntajes de anomalía</div>
+      <p>Porcentaje de cada grupo por intervalo de puntaje. La línea roja marca el umbral.</p>
+      <div class="histKey"><span>Sin marca de incidente</span><span>Toma de cuenta etiquetada</span><span>Umbral</span></div>
+      <div id="scoreHistograms"></div></article>
+    <article class="card"><div class="step"><b>3</b> Matriz de confusión</div>
+      <p>Filas: etiqueta del dataset. Columnas: decisión del modelo.</p>
+      <div id="confusion"></div></article>
+  </div>
+  <article class="card"><div class="step"><b>4</b> <span id="prTitle">Precisión y sensibilidad</span></div><p id="prContext"></p>
+    <canvas id="pr" role="img" aria-label="Curva de precisión y sensibilidad del autoencoder al variar el umbral"></canvas>
+    <p id="prCaption">Verde · Autoencoder. La línea punteada indica la proporción de incidentes. AP resume la precisión a medida que aumenta la sensibilidad. F1 combina precisión y sensibilidad en el umbral seleccionado.</p></article>
+</section>
+</main>
+<footer class="note">Datos sintéticos RBA · Wiefling, Jørgensen, Thunem y Lo Iacono (2022). Muestra reducida y transformada. <a href="https://doi.org/10.1145/3546069">Artículo original</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></footer>
+</body></html>

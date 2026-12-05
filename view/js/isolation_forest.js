@@ -91,18 +91,37 @@
   function fallbackPlots(){
     for(const [nombre,titulo] of [['matriz_confusion.png','Matriz de confusión'],['curva_roc.png','Curva ROC'],['curva_precision_recall.png','Curva Precision–Recall'],['distribucion_scores.png','Distribución de puntajes']]){const fig=document.createElement('figure'),cap=document.createElement('figcaption'),img=document.createElement('img');cap.textContent=titulo;img.alt=titulo;img.src='data/isolation_forest/'+nombre;fig.append(cap,img);$('if-plots').append(fig);}
   }
-  fetch('data/isolation_forest/modelo.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).then(data=>{
+  function limpiar(){
+    $('if-metrics').replaceChildren();$('if-plots').replaceChildren();$('if-summary').textContent='';
+    $('if-example').replaceChildren(new Option('Seleccionar ejemplo',''));
+    $('if-features').textContent='Evalúa un acceso para ver sus variables.';
+    $('if-gauge').hidden=true;$('if-verdict').className='verdict';$('if-verdict').querySelector('h2').textContent='Sin evaluar';
+    $('if-score').textContent='—';$('if-real').textContent='';$('if-action').textContent='';
+  }
+  function aplicarModelo(data){
     d=data;for(const e of d.ejemplos){if(Math.abs(score(e.x)-e.score)>1e-10)throw Error('Puntaje de control incompatible');}
     $('if-status').textContent=`Prueba: ${d.n_test} accesos · ${d.ataques} tomas de cuenta. Umbral fijado en validación.`;
     for(const [label,key,explanation] of labels){const el=document.createElement('div');el.className='if-metric';const small=document.createElement('small');small.textContent=label;const strong=document.createElement('strong');strong.textContent=pct(d.metricas[key]);const p=document.createElement('span');p.className='if-metric-note';p.textContent=explanation;el.append(small,strong,p);$('if-metrics').append(el);}
     const m=d.metricas;$('if-summary').textContent=`Detectó ${m.tp} de ${d.ataques} ataques; generó ${m.fp} falsas alertas y omitió ${m.fn} ataques. Accuracy de clasificar todo como normal: ${pct((d.n_test-d.ataques)/d.n_test)}.`;
     $('if-threshold').textContent=dec(d.umbral);$('if-config').textContent=`${d.configuracion.arboles} árboles · ${d.configuracion.max_samples} muestras por árbol · 8 variables estandarizadas.`;
     d.ejemplos.forEach((e,i)=>$('if-example').add(new Option(e.nombre,String(i))));$('if-submit').disabled=false;$('if-example').disabled=false;root.querySelectorAll('[data-if-preset]').forEach(b=>b.disabled=false);
-    return fetch('data/isolation_forest/detalles.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).then(v=>{
-      if(v.hash_test!==d.hash_test||Object.keys(d.configuracion).some(k=>v.configuracion[k]!==d.configuracion[k]))throw Error('Detalles de otra versión');
-      const selected=v.validacion.findIndex(a=>a.arboles===d.configuracion.arboles&&a.max_samples===d.configuracion.max_samples);
-      $('if-training').replaceChildren(table(['Árboles','Muestras','AP','ROC-AUC','Precisión','Recall','F1','Umbral'],v.validacion.map(a=>[a.arboles,a.max_samples,pct(a.AP),pct(a.AUC),pct(a.Precision),pct(a.Recall),pct(a.F1),dec(a.umbral)]),selected));
-      matrix();curve('Curva ROC',v.roc,true);curve('Curva Precision–Recall',v.pr,false);histogram(v.hist);
-    }).catch(e=>{$('if-training').textContent='Ejecuta exportar_detalles.py para cargar las configuraciones y los gráficos interactivos.';$('if-plots').replaceChildren();fallbackPlots();console.warn(e);});
+  }
+  function aplicarDetalles(v){
+    if(v.hash_test!==d.hash_test||Object.keys(d.configuracion).some(k=>v.configuracion[k]!==d.configuracion[k]))throw Error('Detalles de otra versión');
+    const selected=v.validacion.findIndex(a=>a.arboles===d.configuracion.arboles&&a.max_samples===d.configuracion.max_samples);
+    $('if-training').replaceChildren(table(['Árboles','Muestras','AP','ROC-AUC','Precisión','Recall','F1','Umbral'],v.validacion.map(a=>[a.arboles,a.max_samples,pct(a.AP),pct(a.AUC),pct(a.Precision),pct(a.Recall),pct(a.F1),dec(a.umbral)]),selected));
+    matrix();curve('Curva ROC',v.roc,true);curve('Curva Precision–Recall',v.pr,false);histogram(v.hist);
+  }
+  // Lo usa js/entrenamiento.js al entrenar con un CSV: reemplaza el modelo y los gráficos de esta pestaña.
+  window.IF_API={cargar(data,detalles){
+    limpiar();
+    try{aplicarModelo(data);aplicarDetalles(detalles);}
+    catch(e){$('if-status').textContent='No se pudo mostrar el modelo entrenado. '+e.message;console.error(e);}
+  }};
+  const entrenado=window.ENTRENADOR&&window.ENTRENADOR.resultados&&window.ENTRENADOR.resultados.iforest;
+  if(entrenado){window.IF_API.cargar(entrenado.modelo,entrenado.detalles);return;}
+  fetch('data/isolation_forest/modelo.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).then(data=>{
+    aplicarModelo(data);
+    return fetch('data/isolation_forest/detalles.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).then(aplicarDetalles).catch(e=>{$('if-training').textContent='Ejecuta exportar_detalles.py para cargar las configuraciones y los gráficos interactivos.';$('if-plots').replaceChildren();fallbackPlots();console.warn(e);});
   }).catch(e=>{$('if-status').textContent='No se pudo cargar el modelo. Ejecuta exportar.py y recarga la página. '+e.message;console.error(e);});
 })();

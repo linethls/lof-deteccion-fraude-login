@@ -25,7 +25,7 @@ MODELOS.forEach(function(m){
     .then(function(html){
       panel.innerHTML = html;
       cargarCSS('css/' + m.archivo + '.css');
-      cargarJS('js/' + m.archivo + '.js');
+      cargarJS('js/' + m.archivo + '.js?v=4');
     })
     .catch(function(e){
       panel.innerHTML = '<div class="card vacio"><h2>No se pudo cargar ' + m.nombre + '</h2>' +

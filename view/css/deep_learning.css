@@ -1,1 +1,3 @@
-/* Estilos propios de Deep Learning (solo para esta pestaña). */
+/* El iframe ya trae sus propias tarjetas, así que el contenedor no lleva borde ni fondo. */
+.dl-contenedor{width:100%}
+.dl-frame{display:block;width:100%;min-height:480px;border:0;background:transparent}

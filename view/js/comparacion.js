@@ -86,4 +86,11 @@ if(card){
   notas.forEach(function(n){if(n.id!=='comp-note' && n.textContent.indexOf('accuracy')!==-1)n.textContent='En datos desbalanceados, Accuracy por sí sola puede ser engañosa. Considera también Precision, Recall y F1.';});
 }
 chips(); tabla();
+// Lo usan js/entrenamiento.js y la pestaña Deep Learning para publicar sus resultados.
+window.COMPARACION = {
+  refrescar: function(seleccionar){
+    (seleccionar || []).forEach(function(m){ if(m in sel) sel[m] = true; });
+    chips(); tabla();
+  }
+};
 })();
