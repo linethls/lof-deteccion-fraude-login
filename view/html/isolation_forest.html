@@ -1,5 +1,54 @@
-<div class="card vacio">
-    <svg class="i"><use href="#i-server"/></svg>
-    <h2>Isolation Forest</h2>
-    <p>Esta sección todavía está vacía. Los resultados de los modelos se comparan en Inicio.</p>
+<div class="if-panel">
+  <div class="card">
+    <div class="step"><b>1</b> Isolation Forest V3 — evaluación</div>
+    <p class="note">Laboratorio independiente del selector general de dueño de cuenta: evalúa características de acceso, no identidades.</p>
+    <p id="if-status" role="status">Cargando resultados del modelo...</p>
+    <div id="if-metrics" class="if-metrics"></div>
+    <p class="note" id="if-summary"></p>
   </div>
+  <div class="if-grid">
+    <div class="card">
+      <div class="step"><b>2</b> Laboratorio de accesos</div>
+      <p class="res-sub">Simula un acceso con las ocho características del modelo. Los valores de novedad se refieren al historial del usuario.</p>
+      <div class="if-presets" aria-label="Escenarios simulados">
+        <button type="button" data-if-preset="0">Habitual</button><button type="button" data-if-preset="1">Viaje</button><button type="button" data-if-preset="2">Varias novedades</button><button type="button" data-if-preset="3">Acceso fallido</button>
+      </div>
+      <form id="if-form">
+        <div class="if-fields">
+          <label>Hora (0–23,99)<input id="if-hour" type="number" min="0" max="23.99" step="0.01" value="14" required></label>
+          <label>Segundos desde último acceso<input id="if-seconds" type="number" min="0" step="any" value="3600" required></label>
+          <label><input id="if-login" type="checkbox" checked> Inicio de sesión exitoso</label>
+          <label><input id="if-country" type="checkbox"> País nuevo</label>
+          <label><input id="if-asn" type="checkbox"> Red (ASN) nueva</label>
+          <label><input id="if-ip" type="checkbox"> IP nueva</label>
+          <label><input id="if-device" type="checkbox"> Dispositivo nuevo</label>
+        </div>
+        <button class="if-button" type="submit" id="if-submit" disabled>Evaluar acceso</button>
+      </form>
+      <p class="note">Simulación independiente de los controles de Inicio. No se conecta a un servicio de autenticación real.</p>
+      <label class="l" for="if-example">O probar registros reales del conjunto de prueba</label>
+      <select id="if-example" class="user-select" disabled><option value="">Seleccionar ejemplo</option></select>
+    </div>
+    <div class="card">
+      <div class="step"><b>3</b> Resultado de detección</div>
+      <div class="verdict" id="if-verdict" aria-live="polite"><h2>Sin evaluar</h2></div>
+      <div class="if-score"><div><small>Puntaje de anomalía</small><strong id="if-score">—</strong></div><div><small>Umbral de validación</small><strong id="if-threshold">—</strong></div></div>
+      <p id="if-real" class="note"></p>
+      <p id="if-action"></p>
+      <p class="note">El puntaje no es una probabilidad de fraude. Una alerta requiere verificación adicional; un resultado normal no garantiza que el acceso sea legítimo.</p>
+      <p id="if-config" class="note"></p>
+      <div class="if-gauge" id="if-gauge" hidden><div class="if-track"><span id="if-cut"></span><span id="if-marker"></span></div><div class="if-gauge-label"><span>0 · menor anomalía</span><span>1 · mayor anomalía</span></div></div>
+      <details class="if-details"><summary>Variables que recibió el modelo</summary><p class="note">Valores originales transformados y estandarizados. No representan importancia ni contribución causal.</p><div id="if-features">Evalúa un acceso para ver sus variables.</div></details>
+    </div>
+  </div>
+  <div class="card">
+    <div class="step"><b>4</b> Selección del modelo</div>
+    <p class="note">Se eligió la configuración con mayor Average Precision (AP) en validación. Se entrenó con accesos sin etiqueta de toma de cuenta. El umbral se fijó en el percentil 95 de validación, sin utilizar prueba para ajustarlo.</p>
+    <div id="if-training" class="if-scroll">Cargando configuraciones...</div>
+  </div>
+  <div class="card">
+    <div class="step"><b>5</b> Resultados gráficos del conjunto de prueba</div>
+    <p class="note">Pasa el cursor sobre las curvas y barras para consultar los valores. Los gráficos muestran resultados de prueba, no ajustes del modelo.</p>
+    <div class="if-plots" id="if-plots"></div>
+  </div>
+</div>
