@@ -141,7 +141,7 @@ function installDataset(data){
   ["countries","browsers"].forEach((id,i)=>el(id).replaceChildren(...Object.keys(data.frequencies[i]).sort().map(v=>new Option(v,v))));
   el("datasetName").textContent="Datos activos · "+data.name;
   renderSample(data.counts);
-  el("csvStatus").textContent="Dataset listo."+(data.truncated?" Se aplicó el límite de 30 000 registros.":"");
+  el("csvStatus").textContent="Dataset listo."+(data.truncated?" Se usaron solo los primeros 30.000 registros.":"");
 }
 function updateAccess(){
   const trained=!!DATA.rows && !pendingDataset;
@@ -177,5 +177,3 @@ function bindDataset(){
     finally{el("csvFile").disabled=false;el("fit").disabled=false}
   };
 }
-
-

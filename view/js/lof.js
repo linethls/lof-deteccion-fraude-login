@@ -203,6 +203,7 @@ function render(ctx){
   $('rn').textContent=infoDest.nombre;
 
   var l=score(buildQuery(ctx));
+  A.ultimoLOF={puntaje:l,umbral:THR};
   var lvl=l<THR?0:(l<THR*1.6?1:2);
 
   $('ln').className='ln'+(home?'':' hot');
@@ -248,7 +249,7 @@ A.registrar('lof', { render: render });
 // Lo llama js/entrenamiento.js cuando se reentrena LOF con un CSV nuevo
 A.lofActualizar = function(){ construir(); mostrar(); A.render(); };
 A.lofVaciar = function(){
-  modeloLOF = null;
+  modeloLOF = null; A.ultimoLOF = null;
   $('lof-vacio').style.display = ''; $('lof-contenido').style.display = 'none';
 };
 if(D.desdeCSV){ construir(); mostrar(); }

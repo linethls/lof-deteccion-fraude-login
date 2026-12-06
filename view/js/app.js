@@ -83,16 +83,52 @@ var paisNuevoForzado = null;
 // Modelos registrados (cada uno vive en modelos/<carpeta>/)
 var modulos = {};
 
+var AYUDA_SIM = 'Elige un tipo de acceso y pulsa una fila para ver qué dice cada modelo.';
+var norms = [], viajs = [], tot = {};
+var TIPOS = {
+  normal: { lst: 'lst-normal', sum: 'sum-normal', nombre: 'Acceso normal', desc: 'Todo habitual', ico: 'home', vacio: 'Tu CSV no tiene accesos normales utilizables.' },
+  viaje:  { lst: 'lst-viaje',  sum: 'sum-viaje',  nombre: 'Viaje legítimo', desc: 'Otro país, sin fraude', ico: 'plane', vacio: 'Tu CSV no tiene accesos legítimos desde otro país.' },
+  fraude: { lst: 'lst-fraude', sum: 'sum-fraude', nombre: 'Fraude real', desc: 'Toma de cuenta', ico: 'warn', vacio: '' }
+};
+var abierto = null;
+function ocultarListas(){ Object.keys(TIPOS).forEach(function(t){ var e = $(TIPOS[t].lst); if(e) e.hidden = (t !== abierto); }); }
+function abrir(t){ abierto = (abierto === t) ? null : t; ocultarListas(); resumenListas(); }
+var sel = { tipo: null, i: -1 };
+function listaDe(t){ return t === 'fraude' ? atks : (t === 'normal' ? norms : viajs); }
+function totalDe(t){ return (tot && tot[t]) || listaDe(t).length; }
+function rutaFraude(a){
+  var h = getPaisInfo(a.home), d = getPaisInfo(a.pais);
+  return a.pais === a.home ? flagHtml(a.home, 14) + esc(h.nombre) + ' (mismo país)' : flagHtml(a.home, 14) + esc(h.nombre) + ' → ' + flagHtml(a.pais, 14) + esc(d.nombre);
+}
+function marcarFila(){
+  Object.keys(TIPOS).forEach(function(t){
+    document.querySelectorAll('#' + TIPOS[t].lst + ' [data-i]').forEach(function(b){ b.classList.toggle('on', sel.tipo === t && +b.dataset.i === sel.i); });
+  });
+}
+function resumenListas(){
+  Object.keys(TIPOS).forEach(function(t){
+    var T = TIPOS[t], b = $(T.sum); if(!b) return;
+    var n = totalDe(t);
+    b.innerHTML = ic(T.ico) + '<span><b>' + T.nombre + '</b><small>' + T.desc + ' · ' + (n ? n.toLocaleString('es') + ' en tu CSV' : (t === 'fraude' ? 'ejemplo' : 'sin datos')) + '</small></span>';
+    b.classList.toggle('open', abierto === t);
+    b.classList.toggle('sel', sel.tipo === t);
+    b.setAttribute('aria-expanded', abierto === t ? 'true' : 'false');
+  });
+  var sa = $('sel-actual'); if(!sa) return;
+  if(sel.tipo){
+    var T2 = TIPOS[sel.tipo], a = listaDe(sel.tipo)[sel.i];
+    sa.hidden = false; sa.className = 'sel-actual t-' + sel.tipo;
+    sa.innerHTML = ic(T2.ico) + '<b>Simulando ' + T2.nombre.toLowerCase() + ' ' + (sel.i + 1) + ':</b> ' + (a ? rutaFraude(a) : 'ejemplo');
+  } else sa.hidden = true;
+}
 function cancelSim(){
-  simId++;
-  var b = $('btn-simular');
-  b.disabled = false;
-  b.innerHTML = ic('play') + ' Simular fraude';
+  simId++; sel = { tipo: null, i: -1 }; marcarFila(); resumenListas();
+  if($('sim-paso')) $('sim-paso').textContent = AYUDA_SIM;
 }
 function otroPais(){ return usuarioActivo.pais === 'BO' ? 'US' : 'BO'; }
 
 function renderSelectUsuarios() {
-  var sel = $('user-select');
+  var sel = $('user-select'); if(!sel) return;
   sel.innerHTML = usuariosDB.map(function(u) {
     var info = getPaisInfo(u.pais);
     return '<option value="' + esc(u.id) + '">[' + esc(u.pais) + '] ' + esc(u.id) + ' — ' + esc(info.nombre) + ' (' + esc(u.disp) + ')</option>';
@@ -100,7 +136,7 @@ function renderSelectUsuarios() {
   sel.value = usuarioActivo.id;
 }
 
-$('user-select').onchange = function(e) {
+if($('user-select')) $('user-select').onchange = function(e) {
   var id = e.target.value;
   if (id === '__atk') return;
   cancelSim();
@@ -233,6 +269,99 @@ function drawMap(lvl,col){
 }
 $('mapsvg').onclick=function(e){ var g=e.target.closest('[data-c]'); if(g) setCountry(g.dataset.c); };
 
+// Resalta el escenario de prueba que coincide con los campos actuales
+function marcarEscenario(){
+  var u = usuarioActivo, o = otroPais();
+  var act = {
+    casa:  S.c === u.pais && !S.a && !S.i && !S.d && S.h === u.hora,
+    bol:   S.c === o && S.a && S.i && S.d && S.h === 4,
+    viaje: S.c === o && S.a && S.i && !S.d && S.h === u.hora
+  };
+  document.querySelectorAll('[data-p]').forEach(function(b){ b.classList.toggle('on', !!act[b.dataset.p]); });
+}
+
+// Isolation Forest: usa IF_API si existe; si no, calcula con el modelo guardado por el entrenador.
+function puntuarIF(raw){
+  var api = window.IF_API;
+  if(api && api.puntuar){ var r0 = api.puntuar(raw); if(r0) return r0; }
+  var E = window.ENTRENADOR, m = E && E.resultados && E.resultados.iforest && E.resultados.iforest.modelo;
+  if(!m) return null;
+  var x = Float32Array.from(raw.map(function(v, i){ return (v - m.media[i]) / m.escala[i]; })), total = 0;
+  m.arboles.forEach(function(tree){
+    var i = 0, d = 0;
+    while(tree[i][0] !== -1){ var nd = tree[i]; i = x[nd[2]] <= nd[3] ? nd[0] : nd[1]; d++; }
+    total += d + tree[i][4];
+  });
+  return { score: Math.pow(2, -total / m.normalizador), umbral: m.umbral };
+}
+// Deep Learning: esta función se ejecuta DENTRO del iframe (usa sus variables DATA, thresholds, forward y error).
+function dlPuntuar(a){
+  if(!DATA.weights || !DATA.frequencies || !DATA.counts || !thresholds.length) return null;
+  var dev = String(a.disp).split(' (')[0], bro = String(a.disp).slice(dev.length + 2, -1), nuevo = '\u0000nuevo';
+  var browser = a.dispNuevo ? nuevo : (Object.keys(DATA.frequencies[1]).find(function(k){ return k.indexOf(bro) === 0; }) || bro);
+  var values = [a.pais, browser, a.dispNuevo ? nuevo : dev], n = DATA.counts[1];
+  var rarity = values.map(function(v, i){ var f = DATA.frequencies[i], c = Object.prototype.hasOwnProperty.call(f, v) ? f[v] : 0; return Math.log((n + 1) / (c + 1)) / Math.log(n + 1); });
+  var phi = a.hora * Math.PI / 12;
+  var x = rarity.concat([a.paisNuevo ? 1 : 0, a.dispNuevo ? 1 : 0, a.dispNuevo ? 1 : 0, 1, (1 + Math.sin(phi)) / 2, (1 + Math.cos(phi)) / 2, 0]);
+  return { score: error(x, forward(x)[4]), umbral: thresholds[0] };
+}
+function puntuarDL(a){
+  var fr = document.querySelector('#tab-dl .dl-frame'), w = fr && fr.contentWindow;
+  if(!w) return null;
+  if(typeof w.puntuarAcceso === 'function') return w.puntuarAcceso(a);
+  return w.eval('(' + dlPuntuar.toString() + ')')(a);
+}
+// Refresca el panel cuando termina de entrenar Isolation Forest o Deep Learning
+var ultFirma = '';
+setInterval(function(){
+  var E = window.ENTRENADOR, f = (E && E.resultados && E.resultados.iforest ? 'i' : '') + (D.desdeCSV ? 'l' : '');
+  if(f !== ultFirma){ ultFirma = f; render(); }
+}, 700);
+window.addEventListener('message', function(e){
+  var m = e.data; if(m && (m.tipo === 'dl-fin' || m.tipo === 'dl-metricas')) setTimeout(render, 80);
+});
+
+// Veredicto de cada modelo para el acceso simulado: {nombre, ok, lvl (0/1/2), score, umbral}
+function veredictos(){
+  var pais = (paisNuevoForzado !== null) ? paisNuevoForzado : ((S.c === usuarioActivo.pais) ? 0 : 1);
+  var t = 2 * Math.PI * S.h / 24, out = [], r;
+  var L = window.APP && window.APP.ultimoLOF;
+  out.push(L ? { nombre: 'LOF', ok: true, lvl: L.puntaje < L.umbral ? 0 : (L.puntaje < L.umbral * 1.6 ? 1 : 2), score: L.puntaje, umbral: L.umbral } : { nombre: 'LOF', ok: false });
+  try { r = puntuarIF([Math.sin(t), Math.cos(t), 1, pais, S.a, S.i, S.d, Math.log1p(86400)]); } catch(e){ r = null; }
+  out.push(r ? { nombre: 'Isolation Forest', ok: true, lvl: r.score < r.umbral ? 0 : ((r.score - r.umbral) / (1 - r.umbral) >= 0.5 ? 2 : 1), score: r.score, umbral: r.umbral } : { nombre: 'Isolation Forest', ok: false });
+  try { r = puntuarDL({ pais: S.c, paisNuevo: pais, dispNuevo: S.d, disp: usuarioActivo.disp, hora: S.h }); } catch(e){ r = null; }
+  out.push(r ? { nombre: 'Deep Learning', ok: true, lvl: r.score <= r.umbral ? 0 : (r.score <= r.umbral * 1.6 ? 1 : 2), score: r.score, umbral: r.umbral } : { nombre: 'Deep Learning', ok: false });
+  return out;
+}
+
+// Panel de veredicto en Inicio: los 3 modelos juntos
+function veredictoInicio(lvl, infoDest, vs){
+  var box = $('vd-inicio');
+  if(!box) return;
+  var activos = vs.filter(function(v){ return v.ok; });
+  if(!activos.length){ box.hidden = true; return; }
+  box.hidden = false; box.className = 'vd-inicio v' + lvl;
+  var u = usuarioActivo, w = [], n = function(v){ return Number(v).toPrecision(3).replace('.', ','); };
+  if(S.c !== u.pais) w.push('País distinto: ' + infoDest.nombre);
+  if(S.a) w.push('Red (ASN) nueva');
+  if(S.i) w.push('IP nunca vista');
+  if(S.d) w.push('Dispositivo nuevo');
+  var dh = Math.abs(S.h - u.hora); dh = Math.min(dh, 24 - dh);
+  if(dh > 6) w.push('Hora inusual: ' + fh(S.h));
+  var alertas = activos.filter(function(v){ return v.lvl > 0; }).length;
+  $('vdi-ico').innerHTML = ic(['shield-ok', 'warn', 'shield-bad'][lvl]);
+  $('vdi-sub').textContent = alertas + ' de ' + activos.length + ' modelos marcan alerta';
+  $('vdi-t').textContent = ['Acceso normal', 'Acceso sospechoso', 'Muy sospechoso'][lvl];
+  $('vdi-chips').innerHTML = w.length ? w.map(function(x){ return '<li class="bad">' + esc(x) + '</li>'; }).join('')
+                                      : '<li class="ok">Todo coincide con sus hábitos</li>';
+  $('vdi-modelos').innerHTML = vs.map(function(v){
+    if(!v.ok) return '<div class="vm lx"><b>' + v.nombre + '</b><span class="e">Sin entrenar</span><small>—</small></div>';
+    return '<div class="vm l' + v.lvl + '"><b>' + v.nombre + '</b><span class="e">' + ['Normal', 'Sospechoso', 'Muy sospechoso'][v.lvl] + '</span><small>puntaje ' + n(v.score) + ' · umbral ' + n(v.umbral) + '</small></div>';
+  }).join('');
+  $('vdi-act').innerHTML = '<b>Acción:</b> ' + ['Se permite el acceso.', 'Pide verificación adicional (código al celular).', 'Exige MFA y avisa al dueño por un canal seguro.'][lvl];
+  $('vdi-nota').textContent = 'El resultado general y el color del mapa siguen al modelo más alarmado. Cada modelo usa su propia escala de puntaje.';
+}
+
 function render(){
   var home=(S.c === usuarioActivo.pais);
   var infoHome = getPaisInfo(usuarioActivo.pais);
@@ -253,24 +382,57 @@ function render(){
       if(typeof n === 'number') lvl = Math.max(lvl, n);
     } catch(err){ console.error('Error en el módulo "'+id+'":', err); }
   });
+  var vs = veredictos();
+  vs.forEach(function(v){ if(v.ok) lvl = Math.max(lvl, v.lvl); });
   var col=['var(--ok)','var(--wa)','var(--bad)'][lvl];
   drawMap(lvl,col);
+  marcarEscenario();
+  veredictoInicio(lvl, infoDest, vs);
 }
 
 // El simulador reproduce fraudes REALES (D.ataques_reales) con el hogar,
 // dispositivo y hora habitual de la víctima. Si no hay fraudes, usa uno sintético.
-$('btn-simular').onclick = function() {
-  var btn = this, my = ++simId, fin;
-  btn.disabled = true;
-  btn.innerHTML = ic("activity")+" Simulando...";
+// Listas de accesos reales del CSV (cada fila se puede simular)
+function filaLista(t, a, i){
+  var c = [], dh = Math.abs(a.hora - a.hora_home); dh = Math.min(dh, 24 - dh);
+  if(t !== 'normal'){
+    if(a.asn_nuevo) c.push('Red nueva');
+    if(a.ip_nueva) c.push('IP nueva');
+    if(a.dispositivo_nuevo) c.push('Dispositivo nuevo');
+    if(dh > 6) c.push('Hora inusual');
+  }
+  return '<button type="button" class="fr t-' + t + '" data-i="' + i + '" title="Cuenta …' + esc(String(a.id).slice(-5)) + ' · ' + esc(a.disp) + '">' +
+    '<span class="fr-n">' + (i + 1) + '</span>' +
+    '<span class="fr-m"><b>' + rutaFraude(a) + '<em>' + fh(a.hora) + '</em></b>' +
+    (c.length ? '<span class="fr-c">' + c.map(function(x){ return '<i>' + esc(x) + '</i>'; }).join('') + '</span>' : '') + '</span>' +
+    '<span class="fr-go">' + ic('play') + '</span></button>';
+}
+function renderLista(t){
+  var T = TIPOS[t], box = $(T.lst); if(!box) return;
+  var l = listaDe(t);
+  if(!l.length){
+    box.innerHTML = t === 'fraude'
+      ? '<button type="button" class="fr t-fraude" data-i="0"><span class="fr-n">1</span><span class="fr-m"><b>Fraude de ejemplo (sintético)</b><small>Tu CSV no tiene fraudes utilizables: otro país, red, IP y dispositivo nuevos, a las 4:00</small></span><span class="fr-go">' + ic('play') + '</span></button>'
+      : '<p class="fr-vacio">' + T.vacio + '</p>';
+    return;
+  }
+  box.innerHTML = l.slice(0, 150).map(function(a, i){ return filaLista(t, a, i); }).join('');
+}
+function renderListas(){ Object.keys(TIPOS).forEach(renderLista); ocultarListas(); marcarFila(); resumenListas(); }
+Object.keys(TIPOS).forEach(function(t){
+  var T = TIPOS[t];
+  $(T.lst).onclick = function(e){ var b = e.target.closest('[data-i]'); if(b) simular(t, +b.dataset.i); };
+  $(T.sum).onclick = function(){ abrir(t); };
+});
 
-  if (atks.length) {
-    var a = atks[atkIdx++ % atks.length];
+function simular(t, i){
+  cancelSim();
+  var my = ++simId, T = TIPOS[t], l = listaDe(t), a = l.length ? l[i] : null, fin;
+  abierto = null; ocultarListas();
+  sel = { tipo: t, i: l.length ? i : 0 }; marcarFila(); resumenListas();
+
+  if (a) {
     usuarioActivo = { id: a.id, pais: a.home, disp: a.disp, hora: a.hora_home };
-    var sel = $('user-select'), o = $('opt-atk');
-    if (!o) { o = document.createElement('option'); o.id = 'opt-atk'; o.value = '__atk'; sel.appendChild(o); }
-    o.textContent = '⚠ Fraude real: ' + a.id + ' — ' + getPaisInfo(a.home).nombre + ' (' + a.disp + ')';
-    sel.value = '__atk';
     fin = { c: a.pais, a: a.asn_nuevo, i: a.ip_nueva, d: a.dispositivo_nuevo, h: a.hora };
     paisNuevoForzado = a.pais_nuevo;
   } else {
@@ -283,27 +445,36 @@ $('btn-simular').onclick = function() {
   $('hora').value = S.h;
   render();
 
-  var t = 0;
+  var TXT = t === 'fraude'
+    ? { a: 'La red (ASN) cambia a una desconocida.', i: 'Aparece una IP nunca vista para esta cuenta.', d: 'Entra desde un dispositivo nuevo.', h: 'A una hora inusual para su dueño.', c: 'Y se conecta desde otro país.' }
+    : { a: 'Se conecta desde otra red (ASN).', i: 'Con una IP que no había usado.', d: 'Desde un dispositivo nuevo.', h: 'A una hora distinta de la habitual.', c: 'Y desde otro país.' };
+  var FIN = { fraude: 'Listo: este acceso era un fraude real. Mira qué modelos lo detectaron.',
+              normal: 'Listo: este acceso era legítimo. Ningún modelo debería marcarlo.',
+              viaje:  'Listo: este acceso era legítimo. Si algún modelo marca alerta, es una falsa alarma.' }[t];
+  var total = ['a','i','d','h','c'].filter(function(k){ return fin[k] !== init[k]; }).length, np = 0, paso = $('sim-paso');
+  var quien = T.nombre + ' ' + (i + 1) + (a ? ' del CSV' : ' de ejemplo') + '. ';
+  if (!total) { paso.textContent = quien + 'Todo coincide con los hábitos de su dueño. ' + FIN; return; }
+  paso.textContent = quien + 'Este es el acceso habitual de su dueño; ahora ' + (t === 'fraude' ? 'el atacante cambia' : 'cambian') + ' un dato cada vez…';
+  var tt = 0;
   ['a','i','d','h','c'].forEach(function(k){
     if (fin[k] === init[k]) return;
-    t += 900;
+    tt += 900;
+    var idx = ++np;
     setTimeout(function(){
       if (my !== simId) return;
+      paso.textContent = 'Paso ' + idx + ' de ' + total + ': ' + TXT[k];
       S[k] = fin[k];
       if (k === 'h') $('hora').value = S.h;
       render();
-    }, t);
+    }, tt);
   });
-  setTimeout(function(){
-    if (my !== simId) return;
-    btn.disabled = false;
-    btn.innerHTML = ic("play")+" Simular fraude";
-  }, t + 1500);
-};
+  setTimeout(function(){ if (my === simId) paso.textContent = FIN; }, tt + 1000);
+}
+renderListas();
 
 // Sin CSV entrenado no hay dueño de cuenta, simulador ni mapa: solo el aviso de «Sin datos todavía».
 function setSinDatos(v){
-  var barra = $('user-select').closest('.card'), grid = document.querySelector('.main-grid');
+  var barra = $('user-select') && $('user-select').closest('.card'), grid = document.querySelector('.main-grid');
   if(barra) barra.style.display = v ? 'none' : '';
   if(grid) grid.style.display = v ? 'none' : '';
   var av = $('aviso-vacio'); if(av) av.style.display = v ? '' : 'none';
@@ -324,10 +495,12 @@ document.querySelectorAll('.tab').forEach(function(b){
 });
 
 // Reemplaza los dueños de cuenta y los ataques del simulador (al entrenar con otro CSV)
-function reemplazarUsuarios(usuarios, ataques){
+function reemplazarUsuarios(usuarios, ataques, normales, viajes, totales){
   cancelSim();
   var optAtk = $('opt-atk'); if(optAtk) optAtk.remove();
   usuariosDB = usuarios; atks = ataques || []; atkIdx = 0;
+  norms = normales || []; viajs = viajes || []; tot = totales || {};
+  renderListas();
   usuarioActivo = usuariosDB[0];
   S = { c: usuarioActivo.pais, a: 0, i: 0, d: 0, h: usuarioActivo.hora };
   paisNuevoForzado = null;

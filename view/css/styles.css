@@ -483,17 +483,18 @@ table.res tr.best td:first-child::before{content:none}
 .ds-btn:disabled{opacity:.45;cursor:not-allowed}
 :root[data-theme="dark"] .ds-btn{color:#0a1a33}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ds-btn{color:#0a1a33}}
-.ds-prog{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
-.ds-prog:empty{display:none}
-.ds-prog li{display:grid;grid-template-columns:140px 1fr;gap:2px 12px;align-items:center;font-size:12.5px}
-.ds-prog .nm{font-weight:700}
-.ds-prog .st{color:var(--mu)}
-.ds-prog li.run .st{color:var(--pri)}
-.ds-prog li.ok .st{color:var(--ok)}
-.ds-prog li.ok .st::before{content:"✓ "}
-.ds-prog li.err .st{color:var(--bad)}
-.ds-prog progress{grid-column:2;width:100%;height:6px;accent-color:var(--pri)}
-@media(max-width:600px){.ds-prog li{grid-template-columns:1fr}.ds-prog progress{grid-column:1}}
+.ds-tabla{margin-top:14px;width:100%}
+.ds-tabla td{padding:10px 14px}
+.ds-tabla th:nth-child(n+3),.ds-tabla td:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ds-tabla .nm{font-weight:700}
+.ds-tabla .st{color:var(--mu);font-size:12.5px;min-width:150px}
+.ds-tabla tr.run .st{color:var(--pri)}
+.ds-tabla tr.ok .st{color:var(--ok)}
+.ds-tabla tr.ok .st::before{content:"✓ "}
+.ds-tabla tr.err .st{color:var(--bad)}
+.ds-tabla progress{display:block;width:100%;height:6px;margin-top:4px;accent-color:var(--pri)}
+.ds-tabla tr.ok .mt{font-weight:700}
+.ds-tabla-wrap{overflow-x:auto}
 
 #comp-chart:not(:empty){margin:16px 0;border:1px solid var(--bd);border-radius:12px;padding:16px 8px}
 #comp-chart [data-modelo=lof]{--serie:var(--pri)}
@@ -510,3 +511,153 @@ table.res tr.best td:first-child::before{content:none}
 .comp-barra{position:relative;width:25%;max-width:68px;background:var(--serie);border-radius:5px 5px 0 0}
 .comp-barra b{position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums;background:var(--card)}
 #comp-table .mbar{display:none}
+
+
+/* ===== Inicio: escenarios de prueba y veredicto ===== */
+.esc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 4px}
+.esc button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:9px 10px;font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
+.esc button b{display:flex;align-items:center;font-size:12.5px;font-weight:700}
+.esc button span{font-size:11px;color:var(--mu);line-height:1.3;font-weight:400}
+.esc button:hover{border-color:var(--pri)}
+.esc button.on{border-color:var(--pri);background:var(--soft);box-shadow:inset 0 0 0 1px var(--pri)}
+.esc button[data-p=casa] .i{color:var(--ok)}
+.esc button[data-p=bol] .i{color:var(--bad)}
+.esc button[data-p=viaje] .i{color:var(--wa)}
+.esc-ayuda{text-transform:none;letter-spacing:0;font-weight:400;color:var(--mu)}
+.vd-inicio{margin-top:14px;border:1px solid var(--bd);border-left-width:4px;border-radius:10px;padding:12px 14px;background:var(--soft)}
+.vd-inicio.v0{border-left-color:var(--ok)}
+.vd-inicio.v1{border-left-color:var(--wa)}
+.vd-inicio.v2{border-left-color:var(--bad)}
+.vd-top{display:flex;gap:10px;align-items:center}
+.vd-top .i{width:28px;height:28px;margin:0}
+.vd-inicio.v0 .vd-top .i{color:var(--ok)}
+.vd-inicio.v1 .vd-top .i{color:var(--wa)}
+.vd-inicio.v2 .vd-top .i{color:var(--bad)}
+.vd-top small{display:block;color:var(--mu);font-size:11px}
+.vd-top b{font-size:16px}
+.vd-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 8px;padding:0;list-style:none}
+.vd-chips li{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:99px;border:1px solid var(--bd);background:var(--card)}
+.vd-chips li.bad{color:var(--bad);border-color:var(--bad)}
+.vd-chips li.ok{color:var(--ok);border-color:var(--ok)}
+.vd-act{font-size:12.5px}
+@media(max-width:600px){.esc{grid-template-columns:1fr}}
+
+.vd-modelos{display:grid;gap:6px;margin:4px 0 10px}
+.vm{display:grid;grid-template-columns:1.2fr 122px 1.6fr;align-items:center;gap:8px;font-size:12.5px;padding:6px 10px;border-radius:8px;background:var(--card);border:1px solid var(--bd)}
+.vm b{font-weight:700}
+.vm .e{font-weight:700;border-radius:99px;padding:2px 9px;text-align:center;font-size:11.5px;border:1px solid var(--bd);color:var(--mu);white-space:nowrap}
+.vm.l0 .e{color:var(--ok);border-color:var(--ok)}
+.vm.l1 .e{color:var(--wa);border-color:var(--wa)}
+.vm.l2 .e{color:var(--bad);border-color:var(--bad)}
+.vm small{color:var(--mu);font-size:11px;text-align:right}
+.sim-ayuda{font-size:11.5px;color:var(--mu);margin:6px 2px 10px;min-height:2.6em;line-height:1.35}
+
+/* ===== Lista de fraudes reales ===== */
+.frs{max-height:218px;overflow:auto;display:grid;gap:6px;border:1px solid var(--bd);border-radius:10px;padding:6px;background:var(--soft);margin-top:4px}
+.fr{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:8px;padding:7px 9px;font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
+.fr:hover{border-color:var(--pri)}
+.fr.on{border-color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}
+.fr-n{font-size:11px;font-weight:700;color:var(--mu);text-align:center}
+.fr-m{min-width:0;display:flex;flex-direction:column;gap:2px}
+.fr-m b{font-size:12.5px;display:flex;align-items:center;flex-wrap:wrap;gap:2px}
+.fr-m small{font-size:11px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fr-c{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.fr-c i{font-style:normal;font-size:10.5px;font-weight:600;padding:1px 7px;border-radius:99px;border:1px solid var(--bd);color:var(--bad);border-color:var(--bad)}
+.fr-go{display:flex;align-items:center;font-size:12px;font-weight:700;color:#fff;background:var(--pri);border-radius:7px;padding:6px 10px;white-space:nowrap}
+.fr-go .i{color:#fff;margin-right:4px}
+.fr.on .fr-go{background:var(--bad)}
+
+/* ===== Lista de fraudes desplegable ===== */
+.frs-det{border:1px solid var(--bd);border-radius:10px;background:var(--card);margin-top:4px}
+.frs-det>summary{list-style:none;cursor:pointer;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;color:var(--tx)}
+.frs-det>summary::-webkit-details-marker{display:none}
+.frs-det>summary::after{content:'';width:8px;height:8px;border-right:2px solid var(--mu);border-bottom:2px solid var(--mu);transform:rotate(45deg);transition:transform .15s;flex:none;margin:-3px 4px 0 0}
+.frs-det[open]>summary::after{transform:rotate(-135deg);margin-top:3px}
+.frs-det[open]>summary{border-bottom:1px solid var(--bd)}
+.frs-det>summary b{color:var(--bad)}
+.frs-det .frs{border:0;border-radius:0 0 10px 10px;margin-top:0;max-height:260px}
+
+/* ===== Inicio: aprovechar todo el ancho de la pantalla ===== */
+.w{max-width:1400px}
+.main-grid{grid-template-columns:minmax(0,1fr);gap:14px}
+.card-geo .mp{flex:none;min-height:0;aspect-ratio:720/320}
+.card-geo .vd-inicio{margin-top:14px}
+.vd-modelos{grid-template-columns:repeat(3,minmax(0,1fr))}
+.vm{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:10px 12px}
+.vm small{text-align:left}
+@media(max-width:1100px){.main-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.vd-modelos{grid-template-columns:1fr}}
+.main-grid>.vd-inicio{grid-column:1/-1;margin-top:0}
+.main-grid>.vd-inicio .vd-top{margin-bottom:2px}
+
+/* ===== Tres listas desplegables: acceso normal, viaje legítimo, fraude ===== */
+.listas{display:grid;gap:8px;margin-top:4px}
+.listas .frs-det{margin-top:0}
+.frs-det>summary em{font-style:normal;font-weight:400;color:var(--mu);font-size:12px}
+.frs-det>summary span{display:flex;align-items:center;gap:2px;min-width:0}
+.t-normal>summary b,.t-normal>summary .i{color:var(--ok)}
+.t-viaje>summary b,.t-viaje>summary .i{color:var(--wa)}
+.t-fraude>summary b,.t-fraude>summary .i{color:var(--bad)}
+.fr.t-normal .fr-c i{color:var(--ok);border-color:var(--ok)}
+.fr.t-viaje .fr-c i{color:var(--wa);border-color:var(--wa)}
+.fr.t-normal.on{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}
+.fr.t-normal.on .fr-go{background:var(--ok)}
+.fr.t-viaje.on{border-color:var(--wa);box-shadow:inset 0 0 0 1px var(--wa)}
+.fr.t-viaje.on .fr-go{background:var(--wa)}
+.fr-vacio{margin:8px;font-size:12px;color:var(--mu)}
+
+/* ===== Tres botones de tipo de acceso + lista del botón elegido ===== */
+.tipos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
+.tipo{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:10px 12px;font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
+.tipo .i{width:22px;height:22px;margin:0;flex:none}
+.tipo b{display:block;font-size:13px}
+.tipo small{display:block;font-size:11px;color:var(--mu);margin-top:1px}
+.tipo:hover{border-color:var(--pri)}
+.tipo.t-normal .i{color:var(--ok)}
+.tipo.t-viaje .i{color:var(--wa)}
+.tipo.t-fraude .i{color:var(--bad)}
+.tipo.open{background:var(--soft)}
+.tipo.t-normal.open,.tipo.t-normal.sel{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}
+.tipo.t-viaje.open,.tipo.t-viaje.sel{border-color:var(--wa);box-shadow:inset 0 0 0 1px var(--wa)}
+.tipo.t-fraude.open,.tipo.t-fraude.sel{border-color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}
+.frs{margin-top:8px;max-height:300px}
+.frs[hidden]{display:none}
+.sel-actual{margin-top:8px;display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;font-size:13px;padding:8px 12px;border-radius:10px;background:var(--soft);border:1px solid var(--bd)}
+.sel-actual .i{margin:0 2px 0 0}
+.sel-actual.t-normal{border-color:var(--ok)}
+.sel-actual.t-viaje{border-color:var(--wa)}
+.sel-actual.t-fraude{border-color:var(--bad)}
+.sel-actual.t-normal .i,.sel-actual.t-normal b{color:var(--ok)}
+.sel-actual.t-viaje .i,.sel-actual.t-viaje b{color:var(--wa)}
+.sel-actual.t-fraude .i,.sel-actual.t-fraude b{color:var(--bad)}
+@media(max-width:700px){.tipos{grid-template-columns:1fr}}
+.frs{overflow-x:hidden}.ds-tabla[hidden]{display:none}
+.ds-tabla progress[hidden]{display:none}
+
+/* ===== Listas de accesos del simulador (versión limpia) ===== */
+.sel-actual[hidden]{display:none}
+.sim-ayuda{min-height:0;margin:8px 2px 12px}
+.tipo{position:relative;padding-right:34px}
+.tipo::after{content:'';position:absolute;right:14px;top:50%;width:7px;height:7px;border-right:2px solid var(--mu);border-bottom:2px solid var(--mu);transform:translateY(-70%) rotate(45deg);transition:transform .15s}
+.tipo.open::after{transform:translateY(-30%) rotate(-135deg)}
+.frs{gap:0;padding:4px;max-height:260px;background:var(--card)}
+.fr{grid-template-columns:26px minmax(0,1fr) auto;gap:10px;border:0;border-radius:8px;background:transparent;padding:8px 10px}
+.fr+.fr{border-top:1px solid var(--bd);border-radius:0}
+.fr:hover{background:var(--soft)}
+.fr.on{background:var(--soft)}
+.fr-m b{font-weight:600;gap:4px}
+.fr-m b em{font-style:normal;font-weight:400;color:var(--mu);font-size:12px;margin-left:6px;font-variant-numeric:tabular-nums}
+.fr-c i{border:0;background:var(--soft);padding:2px 8px}
+.fr-go{background:transparent;color:var(--pri);border:1px solid var(--bd);padding:5px 8px}
+.fr-go .i{color:var(--pri);margin:0;width:14px;height:14px}
+.fr:hover .fr-go{background:var(--pri);border-color:var(--pri)}
+.fr:hover .fr-go .i{color:#fff}
+.fr.on .fr-go{background:var(--bad);border-color:var(--bad)}
+.fr.on .fr-go .i{color:#fff}
+.fr.t-normal.on .fr-go{background:var(--ok);border-color:var(--ok)}
+.fr.t-viaje.on .fr-go{background:var(--wa);border-color:var(--wa)}
+.fr.t-normal.on,.fr.t-viaje.on{box-shadow:none}
+.fr.on{box-shadow:none}
+.fr-m{flex-direction:row;align-items:center;flex-wrap:wrap;gap:4px 10px}
+.fr-c{margin-top:0}
+.fr{padding:7px 10px}

@@ -20,7 +20,7 @@ function cargarJS(src){
 
 MODELOS.forEach(function(m){
   var panel = document.getElementById('tab-' + m.id);
-  var version = m.id === 'dl' ? '?v=7' : '?v=12';
+  var version = m.id === 'dl' ? '?v=8' : '?v=13';
   fetch('html/' + m.archivo + '.html' + version)
     .then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
     .then(function(html){

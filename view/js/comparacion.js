@@ -2,7 +2,7 @@
 var M = window.METRICAS || {};
 var ORDEN = ['lof','dl','iforest'];
 var METS = [
-  {k:'accuracy',  n:'Accuracy',  s:'Accesos bien clasificados'},
+  {k:'accuracy',  n:'Exactitud',  s:'Accesos bien clasificados'},
   {k:'precision', n:'Precisión', s:'Alertas que eran ataques reales'},
   {k:'recall',    n:'Recall',    s:'Ataques atrapados'},
   {k:'f1',        n:'F1',        s:'Equilibrio entre recall y precisión'}
@@ -23,6 +23,7 @@ function val(m,k){
   return (typeof d[k] === 'number') ? d[k] : null;
 }
 function pendiente(m){ return METS.every(function(x){ return val(m,x.k)===null; }); }
+function fmtN(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.'); }
 function pct(v){ return (v*100).toFixed(1).replace('.',',')+' %'; }
 
 function chips(){
@@ -58,7 +59,7 @@ function grafica(modelos){
   }
   METS.forEach(function(x){
     var grupo = nodo(plot,'div','comp-grupo');
-    nodo(grupo,'strong','comp-metrica',x.k==='accuracy'?'Exactitud':x.n);
+    nodo(grupo,'strong','comp-metrica',x.n);
     modelos.forEach(function(m){
       var v = val(m,x.k), etiqueta = v===null?'—':pct(v);
       var barra = nodo(grupo,'div','comp-barra');
@@ -94,7 +95,7 @@ function tabla(){
       var nom = (M[m] && M[m].nombre) || m, pend = pendiente(m);
       var esBest = !pend && METS.some(function(x){ return best[x.k] !== undefined && val(m,x.k) === best[x.k]; });
       var d=M[m]||{}, total=typeof d.tp==='number'?d.tp+d.fp+d.fn+d.tn:null;
-      h += '<tr'+(esBest?' class="best"':'')+'><td>'+nom+(d.referencia?'<small style="display:block">Referencia · rba_reducido.csv · 3 épocas · percentil 95</small>':pend?'<small style="display:block">Carga un CSV en Inicio y entrena los 3 modelos.</small>':d.anterior?'<small style="display:block">Última evaluación guardada</small>':'')+(total!==null?'<small style="display:block;color:var(--mu)">Prueba: '+total+' accesos · '+(d.tp+d.fn)+' ataques</small>':'')+'</td>';
+      h += '<tr'+(esBest?' class="best"':'')+'><td>'+nom+(d.referencia?'<small style="display:block">Referencia · rba_reducido.csv · 3 épocas · percentil 95</small>':pend?'<small style="display:block">Carga un CSV en Inicio y entrena los 3 modelos.</small>':d.anterior?'<small style="display:block">Última evaluación guardada</small>':'')+(total!==null&&!comparable?'<small style="display:block;color:var(--mu)">Prueba: '+total+' accesos · '+(d.tp+d.fn)+' ataques</small>':'')+'</td>';
       METS.forEach(function(x){
         var v = val(m,x.k);
         if(v === null){ h += '<td><div class="m" style="color:var(--mu)">—</div><div class="mbar"><i style="width:0"></i></div></td>'; return; }
@@ -106,12 +107,16 @@ function tabla(){
   }
   $('comp-table').innerHTML = h + '</tbody>';
 
+  var ref = conDatos.map(function(m){ return M[m]; }).filter(function(d){ return typeof d.tp === 'number'; })[0];
+  $('comp-sub').textContent = ref
+    ? 'Resultados de la prueba: ' + fmtN(ref.tp+ref.fp+ref.fn+ref.tn) + ' accesos, ' + (ref.tp+ref.fn) + ' de ellos ataques reales.'
+    : 'Marca los modelos que quieres comparar.';
   var n = $('comp-note');
   n.textContent = !conDatos.length
     ? 'Sin resultados todavía: carga un CSV en Inicio y pulsa «Entrenar los 3 modelos».'
     : conDatos.length < 2
     ? 'Selecciona al menos dos modelos con resultados para ver cuál gana en cada métrica (★).'
-    : comparable ? '★ marca el mejor valor de cada métrica entre modelos con la misma huella de prueba.' : 'Comparación descriptiva: no se ha verificado que los modelos usen exactamente los mismos datos de prueba. No se declara un ganador.';
+    : comparable ? '★ = mejor valor de cada métrica.' : 'Los modelos no se probaron con los mismos accesos, por eso no se marca un mejor.';
 }
 
 $('modelsel').onclick = function(e){
@@ -119,13 +124,6 @@ $('modelsel').onclick = function(e){
   sel[b.dataset.m] = !sel[b.dataset.m];
   chips(); tabla();
 };
-var card = $('comp-table').closest('.card');
-if(card){
-  var intro=card.querySelector('.res-sub');
-  if(intro) intro.textContent='Las casillas solo muestran u ocultan modelos en la gráfica y la tabla. Para actualizar las métricas, carga tu CSV en Inicio y pulsa «Entrenar los 3 modelos»: los tres usan las mismas cuentas y la misma prueba.';
-  var notas=card.querySelectorAll('.note');
-  notas.forEach(function(n){if(n.id!=='comp-note' && n.textContent.indexOf('accuracy')!==-1)n.textContent='En datos desbalanceados, Accuracy por sí sola puede ser engañosa. Considera también Precision, Recall y F1.';});
-}
 chips(); tabla();
 // Lo usan js/entrenamiento.js y la pestaña Deep Learning para publicar sus resultados.
 window.COMPARACION = {

@@ -55,7 +55,8 @@ function huella(pares){
   var s = pares.slice().sort(function(a, b){ return a[0] - b[0]; }).map(function(p){ return p[0] + ':' + p[1]; }).join(',');
   return cyrb53(s);
 }
-var fmt = function(n){ return Number(n).toLocaleString('es'); };
+var fmt = function(n){ return String(Math.round(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+var pct1 = function(v){ return (v * 100).toFixed(1).replace('.', ',') + ' %'; };
 
 /* ---------- LOF (compartido con js/lof.js) ----------
    Mismo algoritmo que sklearn LocalOutlierFactor(novelty=True): devuelve el factor LOF (≈1 = normal). */
@@ -320,12 +321,20 @@ var ORDEN = ['lof', 'dl', 'iforest'];
 var E = window.ENTRENADOR = { resultados: {}, crearLOF: crearLOF, huella: huella };
 
 function estadoModelo(m, texto, clase, valor){
-  var li = document.querySelector('#ds-prog [data-m="' + m + '"]');
-  if(!li) return;
-  li.className = clase || '';
-  li.querySelector('.st').textContent = texto;
-  var p = li.querySelector('progress');
+  var tr = document.querySelector('#ds-prog [data-m="' + m + '"]');
+  if(!tr) return;
+  tr.className = clase || '';
+  var st = tr.querySelector('.st');
+  st.firstChild.textContent = clase === 'ok' ? 'Listo' : texto;
+  var p = tr.querySelector('progress');
   if(typeof valor === 'number'){ p.hidden = false; p.value = valor; } else if(valor === null){ p.hidden = true; }
+  if(clase === 'ok') pintarMetricas(m);
+}
+/* Solo los ataques detectados: Precisión, Recall y F1 ya están en «Comparación de modelos». */
+function pintarMetricas(m){
+  var tr = document.querySelector('#ds-prog [data-m="' + m + '"]'), d = M[m];
+  if(!tr || !d || typeof d.tp !== 'number') return;
+  tr.querySelector('.mt').textContent = d.tp + ' de ' + (d.tp + d.fn);
 }
 function mensaje(texto, error){
   var o = $('ds-estado'); o.textContent = texto; o.className = 'note' + (error ? ' ds-error' : '');
@@ -340,8 +349,10 @@ function pintarChips(){
 function activo(m){ return true; }
 function pintarProgreso(){
   $('ds-prog').innerHTML = ORDEN.filter(activo).map(function(m){
-    return '<li data-m="' + m + '"><span class="nm">' + NOMBRES[m] + '</span><span class="st">En espera</span><progress max="1" value="0" hidden></progress></li>';
+    return '<tr data-m="' + m + '"><td class="nm">' + NOMBRES[m] + '</td><td class="st">En espera<progress max="1" value="0" hidden></progress></td>' +
+           '<td class="mt">—</td></tr>';
   }).join('');
+  $('ds-tabla').hidden = !estado.filas;
 }
 function pintarResumen(){
   var f = estado.filas, b = estado.base, cnt = function(l){ return l.length; };
@@ -349,7 +360,7 @@ function pintarResumen(){
   var ataques = f.reduce(function(s, r){ return s + r.incident; }, 0);
   var cuentas = new Set(f.map(function(r){ return r.user; })).size;
   var trozos = [['Accesos', f.length], ['Cuentas', cuentas], ['Tomas de cuenta', ataques],
-                ['Entrenamiento', cnt(b.idx.fit)], ['Validación', cnt(b.idx.val)], ['Prueba', cnt(b.idx.test) + ' (' + ataquesTest + ' ataques)']];
+                ['Entrenamiento', cnt(b.idx.fit)], ['Validación', cnt(b.idx.val)], ['Prueba', fmt(cnt(b.idx.test)) + ' (' + ataquesTest + ' ataques)']];
   $('ds-resumen').hidden = false;
   $('ds-resumen').innerHTML = trozos.map(function(t){ return '<div><dt>' + t[0] + '</dt><dd>' + (typeof t[1] === 'number' ? fmt(t[1]) : t[1]) + '</dd></div>'; }).join('');
   return ataquesTest;
@@ -379,11 +390,11 @@ async function alCargarArchivo(){
     try { sessionStorage.removeItem('dl-evaluacion'); } catch(e){ console.warn(e); }
     window.COMPARACION.refrescar();
     var ataquesTest = pintarResumen();
-    var aviso = file.name + ' listo: ' + fmt(estado.filas.length) + ' accesos' + (estado.truncado ? ' (se aplicó el límite de 30 000)' : '') + '.';
+    var aviso = file.name + ' listo: ' + fmt(estado.filas.length) + ' accesos' + (estado.truncado ? ' (se usaron solo los primeros ' + fmt(LIMITE) + ')' : '') + '.';
     if(!lec.extras) aviso += ' Faltan las columnas ' + lec.faltan.join(', ') + ': LOF e Isolation Forest las tratarán como «sin cambios» y serán menos precisos.';
     if(!ataquesTest) aviso += ' La prueba no tiene tomas de cuenta: Recall y F1 saldrán en 0 %.';
     var totalAtaques = estado.filas.reduce(function(n, r){ return n + r.incident; }, 0);
-    if(!totalAtaques) aviso = 'Atención: este CSV no tiene ninguna fila con Is Account Takeover = True en los primeros ' + fmt(estado.filas.length) + ' registros. Los modelos entrenan, pero no habrá ataques para medir ni para el simulador. Para evaluar ataques, selecciona rba_reducido.csv y vuelve a entrenar. ' + aviso;
+    if(!totalAtaques) aviso = 'Atención: este CSV no tiene ninguna fila con Is Account Takeover = True en los ' + fmt(estado.filas.length) + ' registros leídos. Los modelos entrenan, pero no habrá ataques para medir ni para el simulador. Usa un CSV que incluya tomas de cuenta. ' + aviso;
     mensaje(aviso, !totalAtaques);
     pintarChips(); pintarProgreso();
     dlCargarDataset().catch(function(e){ console.warn('Deep Learning aún no recibió el dataset:', e.message); });
@@ -465,8 +476,8 @@ async function entrenarLOF(){
   E.resultados.lof = { c: c, cu: cu, variantes: variantes, hist: hist, topeHist: tope, n: b.yTest.length, thr: thr, demo: { usuarios: demo.usuarios.length, ataques: demo.ataques.length } };
   M.lof = { nombre: 'LOF', tp: c.tp, fp: c.fp, fn: c.fn, tn: c.tn, hash_test: b.hash };
   if(typeof A.lofActualizar === 'function') A.lofActualizar();
-  if(typeof A.reemplazarUsuarios === 'function' && demo.usuarios.length) A.reemplazarUsuarios(demo.usuarios, demo.ataques);
-  estadoModelo('lof', resumenTexto(c, razones(c)) + ' · Simulador: ' + (demo.ataques.length ? demo.ataques.length + ' ataques reales del CSV' : 'sin ataques reales utilizables, se usa uno sintético'), 'ok', null);
+  if(typeof A.reemplazarUsuarios === 'function' && demo.usuarios.length) A.reemplazarUsuarios(demo.usuarios, demo.ataques, demo.normales, demo.viajes, demo.totales);
+  estadoModelo('lof', '', 'ok', null);
 }
 
 /* Usuarios y ataques reales del CSV para el selector de dueño y el simulador (igual que exportar_para_html.py). */
@@ -514,7 +525,20 @@ function construirDemo(){
   var ataques = reunir(true);
   if(!ataques.length) ataques = reunir(false);
   mezclar(ataques, rnd);
-  return { usuarios: usuarios, ataques: ataques };
+  // Accesos legítimos reales: "normales" (todo habitual) y "viajes" (la misma cuenta, sin fraude, desde otro país)
+  var normales = [], viajes = [];
+  b.orden.forEach(function(i){
+    var r = f[i]; if(r.incident || !primero.has(r.user) || r === primero.get(r.user)) return;
+    var home = hogar(r.user), pais = r.values[0];
+    if(!A.paisConocido(home) || !A.paisConocido(pais)) return;
+    var x = b.X[i], p0 = primero.get(r.user);
+    var it = { id: r.user, home: home, pais: pais, disp: disp(p0), hora: round2(r.minute / 60), hora_home: round2(p0.minute / 60),
+               pais_nuevo: pais !== home ? 1 : 0, asn_nuevo: x[4], ip_nueva: x[5], dispositivo_nuevo: x[6] };
+    if(pais !== home) viajes.push(it); else if(!x[4] && !x[5] && !x[6]) normales.push(it);
+  });
+  mezclar(normales, rnd); mezclar(viajes, rnd);
+  return { usuarios: usuarios, ataques: ataques, normales: normales.slice(0, 300), viajes: viajes.slice(0, 300),
+           totales: { normal: normales.length, viaje: viajes.length, fraude: ataques.length } };
 }
 
 /* ---------- Entrenamiento de Isolation Forest ---------- */
@@ -566,12 +590,7 @@ async function entrenarIF(){
   E.resultados.iforest = { modelo: modelo, detalles: detalles };
   M.iforest = { nombre: 'Isolation Forest', tp: c.tp, fp: c.fp, fn: c.fn, tn: c.tn, hash_test: b.hash };
   if(window.IF_API) window.IF_API.cargar(modelo, detalles);
-  estadoModelo('iforest', resumenTexto(c, rz), 'ok', null);
-}
-
-function resumenTexto(c, rz){
-  var p = function(v){ return (v * 100).toFixed(1).replace('.', ',') + ' %'; };
-  return 'Listo · detecta ' + c.tp + ' de ' + (c.tp + c.fn) + ' ataques · Recall ' + p(rz.recall) + ' · F1 ' + p(rz.f1);
+  estadoModelo('iforest', '', 'ok', null);
 }
 
 /* ---------- Deep Learning (pestaña en iframe) ---------- */
@@ -613,7 +632,8 @@ async function entrenarDL(epocas){
   var fin = dlEsperar(['dl-fin']);
   dlEnviar({ tipo: 'dl-entrenar', epocas: epocas });
   var res = await fin;
-  estadoModelo('dl', res.resumen || 'Listo', 'ok', null);
+  estadoModelo('dl', '', 'ok', null);
+  if(A.render) A.render();
 }
 window.addEventListener('message', function(e){
   var fr = dlFrame();
@@ -633,10 +653,11 @@ window.addEventListener('message', function(e){
     case 'dl-metricas':
       if(m.version !== dlVersion || !estado.filas || m.hash_test !== estado.base.hash) return;
       estado.dlUsado = true;
-      estadoModelo('dl', 'Evaluación actualizada', 'ok', null);
       M.dl = { nombre: 'Deep Learning', tp: m.tp, fp: m.fp, fn: m.fn, tn: m.tn, hash_test: m.hash_test };
+      estadoModelo('dl', '', 'ok', null);
       try { sessionStorage.setItem('dl-evaluacion', JSON.stringify(M.dl)); } catch(e){ console.warn(e); }
       window.COMPARACION.refrescar(['dl']);
+      if(A.render) A.render();
       break;
     case 'ir-inicio': {
       var tab = document.querySelector('.tab[data-tab="principal"]'); if(tab) tab.click();
@@ -657,7 +678,7 @@ async function entrenar(){
   var lista = ORDEN.filter(activo);
   if(!lista.length) return;
   estado.ocupado = true; $('ds-file').disabled = true; pintarChips(); pintarProgreso();
-  mensaje('Entrenando ' + lista.map(function(m){ return NOMBRES[m]; }).join(', ') + '…');
+  mensaje('Entrenando…');
   var hechos = [], fallos = [];
   async function paso(m, fn){
     try{ await fn(); hechos.push(m); }
@@ -668,7 +689,7 @@ async function entrenar(){
   if(lista.indexOf('dl') >= 0) await paso('dl', function(){ return entrenarDL(Number($('ds-epocas').value)); });
   estado.ocupado = false; $('ds-file').disabled = false; pintarChips();
   if(window.COMPARACION) window.COMPARACION.refrescar(hechos);
-  mensaje(fallos.length ? 'Terminó con errores. ' + fallos.join(' · ') : 'Entrenamiento completo. Los resultados ya están en la comparación de modelos.', fallos.length > 0);
+  mensaje(fallos.length ? 'Terminó con errores. ' + fallos.join(' · ') : 'Entrenamiento completo.', fallos.length > 0);
   if(hechos.length){ var t = $('comp-table'); if(t) t.closest('.card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 }
 

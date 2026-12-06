@@ -279,6 +279,17 @@ async function entrenarAhora(){
   }
   return ok;
 }
+// Lo llama la página principal (Inicio) para obtener el veredicto del autoencoder en el acceso simulado.
+window.puntuarAcceso=function(a){
+  if(!DATA.weights||!DATA.frequencies||!DATA.counts||!thresholds.length)return null;
+  const dev=String(a.disp).split(" (")[0],bro=String(a.disp).slice(dev.length+2,-1);
+  const nuevo="\u0000nuevo",browser=a.dispNuevo?nuevo:(Object.keys(DATA.frequencies[1]).find(k=>k.startsWith(bro))||bro);
+  const values=[a.pais,browser,a.dispNuevo?nuevo:dev],n=DATA.counts[1];
+  const rarity=values.map((v,i)=>{const f=DATA.frequencies[i],c=Object.hasOwn(f,v)?f[v]:0;return Math.log((n+1)/(c+1))/Math.log(n+1)});
+  const nov=[a.paisNuevo?1:0,a.dispNuevo?1:0,a.dispNuevo?1:0],phi=a.hora*Math.PI/12;
+  const x=[...rarity,...nov,1,(1+Math.sin(phi))/2,(1+Math.cos(phi))/2,0];
+  return {score:error(x,forward(x)[4]),umbral:thresholds[0]};
+};
 el("fit").onclick=entrenarAhora;
 el("goInicio").onclick=()=>avisar("ir-inicio");
 // Mensajes de la página principal: recibir el dataset de Inicio y entrenar a pedido.
