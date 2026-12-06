@@ -459,7 +459,10 @@ async function entrenarLOF(){
   D.trainPts = pts; D.n_train_total = b.idx.fit.length;
   var demo = construirDemo();
   D.desdeCSV = true;
-  E.resultados.lof = { c: c, cu: cu, variantes: variantes, n: b.yTest.length, thr: thr, demo: { usuarios: demo.usuarios.length, ataques: demo.ataques.length } };
+  // Histograma de puntajes (los valores muy altos se agrupan en el último intervalo para que se vea la zona útil)
+  var tope = Math.max(percentil(sTest, 99), thr * 1.6), sTestRec = Array.prototype.map.call(sTest, function(v){ return Math.min(v, tope); });
+  var hist = histograma(sTestRec, b.yTest);
+  E.resultados.lof = { c: c, cu: cu, variantes: variantes, hist: hist, topeHist: tope, n: b.yTest.length, thr: thr, demo: { usuarios: demo.usuarios.length, ataques: demo.ataques.length } };
   M.lof = { nombre: 'LOF', tp: c.tp, fp: c.fp, fn: c.fn, tn: c.tn, hash_test: b.hash };
   if(typeof A.lofActualizar === 'function') A.lofActualizar();
   if(typeof A.reemplazarUsuarios === 'function' && demo.usuarios.length) A.reemplazarUsuarios(demo.usuarios, demo.ataques);

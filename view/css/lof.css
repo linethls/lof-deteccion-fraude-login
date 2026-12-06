@@ -45,3 +45,17 @@
 .card-vecinos .mp{position:relative;flex:1;min-height:0}
 
 @media(max-width:1100px){.lof-grid{grid-template-columns:1fr}}
+
+/* ===== Gráficas de resultados (SVG) ===== */
+.lof-plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:10px}
+.lof-plots figure{margin:0;min-width:0}
+.lof-plots figcaption{font-weight:600;margin-bottom:6px}
+.lof-plots svg{display:block;width:100%;height:auto;border:1px solid var(--bd);border-radius:8px;background:var(--card)}
+.lof-gridline{stroke:var(--bd);stroke-width:1}
+.lof-axis{fill:var(--mu);font-size:12px}
+.lof-axisline{stroke:var(--mu);stroke-width:1;fill:none}
+.lof-ref{stroke:var(--mu);stroke-width:1.4;stroke-dasharray:5 4;fill:none}
+.lof-curve{stroke:var(--pri);stroke-width:2.2;fill:none;stroke-linejoin:round}
+.lof-threshold-line{stroke:var(--bad);stroke-width:2;stroke-dasharray:5 4}
+.lof-chart-note{font-size:12px;color:var(--mu);min-height:2.8em;margin:7px 0 0}
+@media(max-width:720px){.lof-plots{grid-template-columns:1fr}}

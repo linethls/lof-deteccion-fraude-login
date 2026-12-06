@@ -41,7 +41,117 @@ function mostrar(){
     '<div><b>AP ' + d3(cu.ap) + '</b><span>Resume la calidad de las alertas (el azar equivale a la proporción de ataques).</span></div>';
   $('lof-tn').textContent = fmt(c.tn); $('lof-fp').textContent = fmt(c.fp);
   $('lof-fn').textContent = fmt(c.fn); $('lof-tp').textContent = fmt(c.tp);
+  graficas(r);
   $('lof-cm-nota').innerHTML = 'El modelo detectó el <b>' + p1(rec) + '</b> de los ataques (' + fmt(c.tp) + ' de ' + fmt(P) + ') y lanzó ' + fmt(alertas) + ' alertas, de las cuales ' + fmt(c.tp) + ' eran reales.';
+}
+/* ===== Gráficas de resultados (SVG, mismo estilo que Isolation Forest) ===== */
+var NS = 'http://www.w3.org/2000/svg';
+var GL = 58, GR = 455, GT = 16, GB = 237;
+var dc = function(v, n){ return Number(v).toFixed(n).replace('.', ','); };
+function svgEl(name, attrs, text){
+  var e = document.createElementNS(NS, name);
+  Object.keys(attrs || {}).forEach(function(k){ e.setAttribute(k, attrs[k]); });
+  if(text !== undefined) e.textContent = text;
+  return e;
+}
+function add(s, name, attrs, text){ var e = svgEl(name, attrs, text); s.appendChild(e); return e; }
+function figura(titulo, desc){
+  var fig = document.createElement('figure'), cap = document.createElement('figcaption');
+  cap.textContent = titulo;
+  var s = svgEl('svg', { viewBox: '0 0 480 290', role: 'img', 'aria-label': titulo + '. ' + desc });
+  var msg = document.createElement('p'); msg.className = 'lof-chart-note'; msg.textContent = desc;
+  fig.appendChild(cap); fig.appendChild(s); fig.appendChild(msg);
+  $('lof-plots').appendChild(fig);
+  return [s, msg];
+}
+function ejes(s, xlabel, ylabel, xmin, xmax, ymax, dx){
+  var sx = function(x){ return GL + (GR - GL) * (x - xmin) / (xmax - xmin); };
+  var sy = function(y){ return GB - (GB - GT) * y / ymax; };
+  for(var i = 0; i <= 5; i++){
+    var x = xmin + (xmax - xmin) * i / 5, y = ymax * i / 5;
+    add(s, 'line', { x1: sx(x), x2: sx(x), y1: GT, y2: GB, 'class': 'lof-gridline' });
+    add(s, 'line', { x1: GL, x2: GR, y1: sy(y), y2: sy(y), 'class': 'lof-gridline' });
+    add(s, 'text', { x: sx(x), y: GB + 17, 'text-anchor': 'middle', 'class': 'lof-axis' }, dc(x, dx === undefined ? 2 : dx));
+    add(s, 'text', { x: GL - 7, y: sy(y) + 4, 'text-anchor': 'end', 'class': 'lof-axis' }, dc(y, ymax === 1 ? 1 : 0));
+  }
+  add(s, 'path', { d: 'M' + GL + ' ' + GT + 'V' + GB + 'H' + GR, 'class': 'lof-axisline' });
+  if(xlabel) add(s, 'text', { x: (GL + GR) / 2, y: 282, 'text-anchor': 'middle', 'class': 'lof-axis' }, xlabel);
+  add(s, 'text', { x: 14, y: (GT + GB) / 2, transform: 'rotate(-90 14 ' + ((GT + GB) / 2) + ')', 'text-anchor': 'middle', 'class': 'lof-axis' }, ylabel);
+  return [sx, sy];
+}
+function curva(titulo, puntos, esROC, r){
+  var prev = r.cu.positivos / (r.n || 1);
+  var desc = esROC ? 'AUC: ' + dc(r.cu.auc, 3) + ' · línea discontinua: referencia aleatoria (0,5).'
+                   : 'Average Precision: ' + dc(r.cu.ap, 3) + ' · línea discontinua: proporción de ataques (' + p1(prev) + ').';
+  var fm = figura(titulo, desc), s = fm[0], msg = fm[1];
+  var ax = ejes(s, esROC ? 'Tasa de falsos positivos' : 'Recall', esROC ? 'Tasa de verdaderos positivos' : 'Precisión', 0, 1, 1), sx = ax[0], sy = ax[1];
+  var ref = esROC ? [[0, 0], [1, 1]] : [[0, prev], [1, prev]];
+  add(s, 'polyline', { points: ref.map(function(q){ return sx(q[0]) + ',' + sy(q[1]); }).join(' '), 'class': 'lof-ref' });
+  var d = '';
+  puntos.forEach(function(q, i){ d += i === 0 ? 'M' + sx(q[0]) + ' ' + sy(q[1]) : (esROC ? 'L' + sx(q[0]) + ' ' + sy(q[1]) : 'V' + sy(q[1]) + 'H' + sx(q[0])); });
+  add(s, 'path', { d: d, 'class': 'lof-curve' });
+  var dot = add(s, 'circle', { r: 4, fill: 'var(--pri)', stroke: 'var(--card)', 'stroke-width': 2, visibility: 'hidden' });
+  s.addEventListener('pointermove', function(e){
+    var pt = s.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    var tr = s.getScreenCTM(); if(!tr) return;
+    var pp = pt.matrixTransform(tr.inverse()), best = puntos[0], dist = Infinity;
+    puntos.forEach(function(q){ var v = Math.pow(sx(q[0]) - pp.x, 2) + Math.pow(sy(q[1]) - pp.y, 2); if(v < dist){ best = q; dist = v; } });
+    dot.setAttribute('cx', sx(best[0])); dot.setAttribute('cy', sy(best[1])); dot.setAttribute('visibility', 'visible');
+    msg.textContent = (esROC ? 'Falsos positivos: ' : 'Recall: ') + p1(best[0]) + ' · ' + (esROC ? 'Ataques detectados: ' : 'Precisión: ') + p1(best[1]);
+  });
+  s.addEventListener('pointerleave', function(){ dot.setAttribute('visibility', 'hidden'); msg.textContent = desc; });
+}
+function histograma(r){
+  var h = r.hist; if(!h) return;
+  var desc = 'Azul: accesos normales · naranja: ataques · línea discontinua: umbral fijado en validación (' + dc(r.thr, 3) + '). El último intervalo agrupa los puntajes más altos.';
+  var fm = figura('Distribución de puntajes LOF', desc), s = fm[0], msg = fm[1];
+  var max = Math.max.apply(null, h.normal.concat(h.ataque, [1])), lo = Math.min(h.bins[0], r.thr), hi = Math.max(h.bins[h.bins.length - 1], r.thr);
+  var ax = ejes(s, 'Puntaje LOF (≈ 1 = normal)', '% dentro de cada clase', lo, hi, (max > 25 ? Math.ceil(max / 25) * 25 : Math.max(5, Math.ceil(max / 5) * 5)), 1), sx = ax[0], sy = ax[1];
+  h.normal.forEach(function(_, i){
+    var left = sx(h.bins[i]), w = sx(h.bins[i + 1]) - left;
+    [[0, h.normal, 'var(--pri)', 'Normal'], [1, h.ataque, 'var(--wa)', 'Ataque']].forEach(function(g){
+      var val = g[1][i], rect = add(s, 'rect', { x: left + g[0] * w / 2, y: sy(val), width: w / 2, height: GB - sy(val), fill: g[2], 'fill-opacity': .85 });
+      add(rect, 'title', {}, g[3] + ': ' + dc(val, 2) + ' % · ' + dc(h.bins[i], 2) + '–' + dc(h.bins[i + 1], 2));
+      rect.addEventListener('pointerenter', function(){ msg.textContent = 'Intervalo ' + dc(h.bins[i], 2) + '–' + dc(h.bins[i + 1], 2) + ' · normales: ' + dc(h.normal[i], 2) + ' % · ataques: ' + dc(h.ataque[i], 2) + ' %'; });
+    });
+  });
+  add(s, 'line', { x1: sx(r.thr), x2: sx(r.thr), y1: GT, y2: GB, 'class': 'lof-threshold-line' });
+  s.addEventListener('pointerleave', function(){ msg.textContent = desc; });
+}
+function comparacion(r){
+  var vs = r.variantes || []; if(!vs.length) return;
+  var mets = [['AP', 'ap'], ['AUC', 'auc'], ['Recall', 'recall'], ['Precisión', 'precision'], ['F1', 'f1']];
+  var cols = ['var(--dot)', 'var(--wa)', 'var(--pri)'];
+  var desc = 'Mide cada variante de LOF con las mismas métricas. Barras más altas = mejor resultado.';
+  var fm = figura('Comparación de variantes de LOF', desc), s = fm[0], msg = fm[1];
+  var ax = ejes(s, '', 'Valor de la métrica (0 a 1)', 0, mets.length, 1, 0), sy = ax[1];
+  // En este gráfico el eje X son categorías: se tapan los números del eje y se escriben los nombres.
+  var gw = (GR - GL) / mets.length, bw = Math.min(22, (gw - 14) / vs.length);
+  s.querySelectorAll('text').forEach(function(t){ if(t.getAttribute('text-anchor') === 'middle' && Number(t.getAttribute('y')) === GB + 17) t.parentNode.removeChild(t); });
+  mets.forEach(function(m, j){
+    var cx = GL + gw * (j + .5);
+    add(s, 'text', { x: cx, y: GB + 17, 'text-anchor': 'middle', 'class': 'lof-axis' }, m[0]);
+    vs.forEach(function(v, i){
+      var val = v.m[m[1]], x = cx - bw * vs.length / 2 + i * bw;
+      var rect = add(s, 'rect', { x: x + 1, y: sy(val), width: bw - 2, height: GB - sy(val), rx: 2, fill: cols[i % cols.length], 'fill-opacity': .9 });
+      add(rect, 'title', {}, v.nombre + ' · ' + m[0] + ': ' + dc(val, 3));
+      rect.addEventListener('pointerenter', function(){ msg.textContent = v.nombre + ' (' + v.sub + ') · ' + m[0] + ': ' + dc(val, 3); });
+    });
+  });
+  vs.forEach(function(v, i){
+    var x = GL + i * 145;
+    add(s, 'rect', { x: x, y: 271, width: 10, height: 10, rx: 2, fill: cols[i % cols.length] });
+    add(s, 'text', { x: x + 15, y: 280, 'class': 'lof-axis' }, v.nombre);
+  });
+  s.addEventListener('pointerleave', function(){ msg.textContent = desc; });
+}
+function graficas(r){
+  var cont = $('lof-plots'); if(!cont) return;
+  cont.innerHTML = '';
+  curva('Curva ROC', r.cu.roc, true, r);
+  curva('Curva Precision–Recall', r.cu.pr, false, r);
+  histograma(r);
+  comparacion(r);
 }
 function score(q){ return modeloLOF.score(q); }
 
