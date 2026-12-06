@@ -87,7 +87,7 @@ function cancelSim(){
   simId++;
   var b = $('btn-simular');
   b.disabled = false;
-  b.innerHTML = ic('play') + ' Simular ataque';
+  b.innerHTML = ic('play') + ' Simular fraude';
 }
 function otroPais(){ return usuarioActivo.pais === 'BO' ? 'US' : 'BO'; }
 
@@ -257,8 +257,8 @@ function render(){
   drawMap(lvl,col);
 }
 
-// El simulador reproduce ataques REALES (D.ataques_reales) con el hogar,
-// dispositivo y hora habitual de la víctima. Si no hay ataques, usa uno sintético.
+// El simulador reproduce fraudes REALES (D.ataques_reales) con el hogar,
+// dispositivo y hora habitual de la víctima. Si no hay fraudes, usa uno sintético.
 $('btn-simular').onclick = function() {
   var btn = this, my = ++simId, fin;
   btn.disabled = true;
@@ -269,7 +269,7 @@ $('btn-simular').onclick = function() {
     usuarioActivo = { id: a.id, pais: a.home, disp: a.disp, hora: a.hora_home };
     var sel = $('user-select'), o = $('opt-atk');
     if (!o) { o = document.createElement('option'); o.id = 'opt-atk'; o.value = '__atk'; sel.appendChild(o); }
-    o.textContent = '⚠ Ataque real: ' + a.id + ' — ' + getPaisInfo(a.home).nombre + ' (' + a.disp + ')';
+    o.textContent = '⚠ Fraude real: ' + a.id + ' — ' + getPaisInfo(a.home).nombre + ' (' + a.disp + ')';
     sel.value = '__atk';
     fin = { c: a.pais, a: a.asn_nuevo, i: a.ip_nueva, d: a.dispositivo_nuevo, h: a.hora };
     paisNuevoForzado = a.pais_nuevo;
@@ -297,9 +297,18 @@ $('btn-simular').onclick = function() {
   setTimeout(function(){
     if (my !== simId) return;
     btn.disabled = false;
-    btn.innerHTML = ic("play")+" Simular ataque";
+    btn.innerHTML = ic("play")+" Simular fraude";
   }, t + 1500);
 };
+
+// Sin CSV entrenado no hay dueño de cuenta, simulador ni mapa: solo el aviso de «Sin datos todavía».
+function setSinDatos(v){
+  var barra = $('user-select').closest('.card'), grid = document.querySelector('.main-grid');
+  if(barra) barra.style.display = v ? 'none' : '';
+  if(grid) grid.style.display = v ? 'none' : '';
+  var av = $('aviso-vacio'); if(av) av.style.display = v ? '' : 'none';
+}
+setSinDatos(true);
 
 // Pestañas (Inicio / LOF / Deep Learning / Isolation Forest)
 document.querySelectorAll('.tab').forEach(function(b){
@@ -325,6 +334,7 @@ function reemplazarUsuarios(usuarios, ataques){
   $('hora').value = S.h;
   renderSelectUsuarios();
   render();
+  setSinDatos(false);
 }
 
 // API para los modelos (modelos/<carpeta>/<nombre>.js)
@@ -332,6 +342,12 @@ window.APP = {
   ic: ic, esc: esc, fh: fh, getPaisInfo: getPaisInfo, flagHtml: flagHtml, datos: D,
   paisConocido: function(c){ return Object.prototype.hasOwnProperty.call(PAISES_DB, c); },
   reemplazarUsuarios: reemplazarUsuarios,
+  // Al cargar un CSV nuevo: se borra lo calculado con el anterior hasta volver a entrenar.
+  vaciar: function(){
+    cancelSim(); D.desdeCSV = false; setSinDatos(true);
+    if(typeof window.APP.lofVaciar === 'function') window.APP.lofVaciar();
+    if(window.IF_API && window.IF_API.vaciar) window.IF_API.vaciar();
+  },
   estado: function(){ return { S:S, usuario:usuarioActivo, paisNuevoForzado:paisNuevoForzado }; },
   registrar: function(id, mod){ modulos[id] = mod; render(); },
   render: render

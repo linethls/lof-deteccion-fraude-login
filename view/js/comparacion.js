@@ -72,7 +72,7 @@ function grafica(modelos){
 
 function tabla(){
   var act = ORDEN.filter(function(m){ return sel[m]; });
-  grafica(act);
+  grafica(act.some(function(m){ return !pendiente(m); }) ? act : []);
   var conDatos = act.filter(function(m){ return !pendiente(m); });
   var best = {};
   var comparable = conDatos.length >= 2 && conDatos.every(function(m){
@@ -94,7 +94,7 @@ function tabla(){
       var nom = (M[m] && M[m].nombre) || m, pend = pendiente(m);
       var esBest = !pend && METS.some(function(x){ return best[x.k] !== undefined && val(m,x.k) === best[x.k]; });
       var d=M[m]||{}, total=typeof d.tp==='number'?d.tp+d.fp+d.fn+d.tn:null;
-      h += '<tr'+(esBest?' class="best"':'')+'><td>'+nom+(d.referencia?'<small style="display:block">Referencia · rba_reducido.csv · 3 épocas · percentil 95</small>':m==='dl' && pend?'<small style="display:block">Carga un CSV en Inicio y entrena Deep Learning.</small>':d.anterior?'<small style="display:block">Última evaluación guardada</small>':'')+(total!==null?'<small style="display:block;color:var(--mu)">Prueba: '+total+' accesos · '+(d.tp+d.fn)+' ataques</small>':'')+'</td>';
+      h += '<tr'+(esBest?' class="best"':'')+'><td>'+nom+(d.referencia?'<small style="display:block">Referencia · rba_reducido.csv · 3 épocas · percentil 95</small>':pend?'<small style="display:block">Carga un CSV en Inicio y entrena los 3 modelos.</small>':d.anterior?'<small style="display:block">Última evaluación guardada</small>':'')+(total!==null?'<small style="display:block;color:var(--mu)">Prueba: '+total+' accesos · '+(d.tp+d.fn)+' ataques</small>':'')+'</td>';
       METS.forEach(function(x){
         var v = val(m,x.k);
         if(v === null){ h += '<td><div class="m" style="color:var(--mu)">—</div><div class="mbar"><i style="width:0"></i></div></td>'; return; }
@@ -107,7 +107,9 @@ function tabla(){
   $('comp-table').innerHTML = h + '</tbody>';
 
   var n = $('comp-note');
-  n.textContent = conDatos.length < 2
+  n.textContent = !conDatos.length
+    ? 'Sin resultados todavía: carga un CSV en Inicio y pulsa «Entrenar los 3 modelos».'
+    : conDatos.length < 2
     ? 'Selecciona al menos dos modelos con resultados para ver cuál gana en cada métrica (★).'
     : comparable ? '★ marca el mejor valor de cada métrica entre modelos con la misma huella de prueba.' : 'Comparación descriptiva: no se ha verificado que los modelos usen exactamente los mismos datos de prueba. No se declara un ganador.';
 }
@@ -120,7 +122,7 @@ $('modelsel').onclick = function(e){
 var card = $('comp-table').closest('.card');
 if(card){
   var intro=card.querySelector('.res-sub');
-  if(intro) intro.textContent='Las casillas muestran u ocultan modelos en la gráfica y la tabla. Para actualizar las métricas con tu CSV, selecciona los modelos en Inicio y pulsa el botón de entrenamiento.';
+  if(intro) intro.textContent='Las casillas solo muestran u ocultan modelos en la gráfica y la tabla. Para actualizar las métricas, carga tu CSV en Inicio y pulsa «Entrenar los 3 modelos»: los tres usan las mismas cuentas y la misma prueba.';
   var notas=card.querySelectorAll('.note');
   notas.forEach(function(n){if(n.id!=='comp-note' && n.textContent.indexOf('accuracy')!==-1)n.textContent='En datos desbalanceados, Accuracy por sí sola puede ser engañosa. Considera también Precision, Recall y F1.';});
 }

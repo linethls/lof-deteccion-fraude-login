@@ -330,18 +330,14 @@ function estadoModelo(m, texto, clase, valor){
 function mensaje(texto, error){
   var o = $('ds-estado'); o.textContent = texto; o.className = 'note' + (error ? ' ds-error' : '');
 }
+/* Siempre se entrenan los tres modelos con el mismo CSV: así comparten partición y prueba, y las métricas son comparables. */
 function pintarChips(){
-  $('ds-modelos').innerHTML = ORDEN.map(function(m){
-    var off = false;
-    return '<button type="button" data-m="' + m + '" class="' + (estado.sel[m] && !off ? 'on' : '') + '" role="checkbox" aria-checked="' + (estado.sel[m] && !off) + '"' + (off ? ' disabled title="Este CSV no trae IP Address, ASN y OS Name and Version"' : '') + '>' + NOMBRES[m] + '<span class="ck"></span></button>';
-  }).join('');
-  var n = ORDEN.filter(function(m){ return activo(m); }).length;
   var b = $('ds-entrenar');
-  b.textContent = n === 3 ? 'Entrenar los 3 modelos' : n === 1 ? 'Entrenar 1 modelo' : 'Entrenar ' + n + ' modelos';
-  b.disabled = !estado.filas || estado.ocupado || n === 0;
-  $('ds-epocas-fila').hidden = !activo('dl');
+  b.textContent = 'Entrenar los 3 modelos';
+  b.disabled = !estado.filas || estado.ocupado;
+  $('ds-epocas-fila').hidden = false;
 }
-function activo(m){ return estado.sel[m]; }
+function activo(m){ return true; }
 function pintarProgreso(){
   $('ds-prog').innerHTML = ORDEN.filter(activo).map(function(m){
     return '<li data-m="' + m + '"><span class="nm">' + NOMBRES[m] + '</span><span class="st">En espera</span><progress max="1" value="0" hidden></progress></li>';
@@ -375,7 +371,11 @@ async function alCargarArchivo(){
     mensaje('Preparando variables…'); await tick();
     estado.base = calcularBase(estado.filas, estado.grupo);
     dlVersion++;
-    M.dl = referenciaDL;
+    // Las métricas anteriores eran de otro conjunto de prueba: los tres modelos quedan pendientes hasta entrenarlos con este CSV.
+    if(A.vaciar) A.vaciar();
+    M.lof = { nombre: 'LOF' };
+    M.dl = { nombre: 'Deep Learning' };
+    M.iforest = { nombre: 'Isolation Forest' };
     try { sessionStorage.removeItem('dl-evaluacion'); } catch(e){ console.warn(e); }
     window.COMPARACION.refrescar();
     var ataquesTest = pintarResumen();
@@ -426,7 +426,27 @@ async function entrenarLOF(){
   var sVal = await puntuar(b.idx.val, 'Validación');
   var thr = b.idx.val.length ? percentil(sVal, 95) : 1;
   var sTest = await puntuar(b.idx.test, 'Prueba');
-  var c = confusion(sTest, b.yTest, thr);
+  var c = confusion(sTest, b.yTest, thr), cu = curvas(sTest, b.yTest);
+  // Tabla de variantes de LOF (mismas definiciones que evaluar_final.py, calculadas con este CSV):
+  // umbral = percentil 95 de validación; AP y AUC sobre la prueba.
+  function metricasVariante(sv, st){
+    var u = sv.length ? percentil(sv, 95) : 1, cc = confusion(st, b.yTest, u), rr = razones(cc), cv = curvas(st, b.yTest);
+    return { ap: cv.ap, auc: cv.auc, recall: rr.recall, precision: rr.precision, f1: rr.f1, accuracy: rr.accuracy };
+  }
+  var sumaNov = function(i){ var z = b.Z[i]; return z[3] + z[4] + z[5] + z[6]; };
+  var vBase = metricasVariante(b.idx.val.map(sumaNov), b.idx.test.map(sumaNov));
+  estadoModelo('lof', 'Variante con 8 variables (k = 20)…', 'run', 0.9);
+  await tick();
+  var lof8 = crearLOF(usados.map(function(i){ return b.Z[i]; }), 20);
+  var sv8 = b.idx.val.map(function(i){ return lof8.score(b.Z[i]); });
+  await tick();
+  var st8 = b.idx.test.map(function(i){ return lof8.score(b.Z[i]); });
+  var rzM = razones(c);
+  var variantes = [
+    { nombre: 'Línea base', sub: 'Suma de novedades', m: vBase },
+    { nombre: 'LOF con 8 variables', sub: 'k = 20', m: metricasVariante(sv8, st8) },
+    { nombre: 'LOF mejorado', sub: 'Novedades ×3, k = 50', m: { ap: cu.ap, auc: cu.auc, recall: rzM.recall, precision: rzM.precision, f1: rzM.f1, accuracy: rzM.accuracy } }
+  ];
   // Puntos del gráfico de vecinos (hora y nº de novedades), como exportar_para_html.py
   var pts = mezclar(usados.slice(), rnd).slice(0, 400).map(function(i){
     var x = b.X[i], ang = Math.atan2(x[0], x[1]), hora = ((ang * 24 / (2 * Math.PI)) % 24 + 24) % 24;
@@ -438,7 +458,8 @@ async function entrenarLOF(){
   D.pesos = PESOS; D.k = K; D.THR = thr; D.X_train_s = Xfit.map(function(r){ return r.map(function(v){ return Math.round(v * 1e4) / 1e4; }); });
   D.trainPts = pts; D.n_train_total = b.idx.fit.length;
   var demo = construirDemo();
-  E.resultados.lof = { c: c, thr: thr, demo: { usuarios: demo.usuarios.length, ataques: demo.ataques.length } };
+  D.desdeCSV = true;
+  E.resultados.lof = { c: c, cu: cu, variantes: variantes, n: b.yTest.length, thr: thr, demo: { usuarios: demo.usuarios.length, ataques: demo.ataques.length } };
   M.lof = { nombre: 'LOF', tp: c.tp, fp: c.fp, fn: c.fn, tn: c.tn, hash_test: b.hash };
   if(typeof A.lofActualizar === 'function') A.lofActualizar();
   if(typeof A.reemplazarUsuarios === 'function' && demo.usuarios.length) A.reemplazarUsuarios(demo.usuarios, demo.ataques);
@@ -552,13 +573,6 @@ function resumenTexto(c, rz){
 
 /* ---------- Deep Learning (pestaña en iframe) ---------- */
 var dlVersion = 0, referenciaDL = M.dl;
-try {
-  var anterior = JSON.parse(sessionStorage.getItem('dl-evaluacion'));
-  if(anterior && ['tp','fp','fn','tn'].every(k => Number.isInteger(anterior[k]) && anterior[k]>=0)){
-    M.dl = Object.assign(anterior, {nombre:'Deep Learning', anterior:true});
-    window.COMPARACION.refrescar(['dl']);
-  }
-} catch(e){ console.warn(e); }
 var dlEspera = null, dlListoRes = [];
 function dlFrame(){ return document.querySelector('#tab-dl .dl-frame'); }
 function dlEnviar(msg){
@@ -657,9 +671,5 @@ async function entrenar(){
 
 $('ds-file').onchange = alCargarArchivo;
 $('ds-entrenar').onclick = entrenar;
-$('ds-modelos').onclick = function(e){
-  var b = e.target.closest('[data-m]'); if(!b || b.disabled || estado.ocupado) return;
-  estado.sel[b.dataset.m] = !estado.sel[b.dataset.m]; pintarChips(); pintarProgreso();
-};
 pintarChips(); pintarProgreso();
 })();

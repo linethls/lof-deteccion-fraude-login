@@ -120,8 +120,12 @@
   }};
   const entrenado=window.ENTRENADOR&&window.ENTRENADOR.resultados&&window.ENTRENADOR.resultados.iforest;
   if(entrenado){window.IF_API.cargar(entrenado.modelo,entrenado.detalles);return;}
-  fetch('data/isolation_forest/modelo.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).then(data=>{
-    aplicarModelo(data);
-    return fetch('data/isolation_forest/detalles.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).then(aplicarDetalles).catch(e=>{$('if-training').textContent='Ejecuta exportar_detalles.py para cargar las configuraciones y los gráficos interactivos.';$('if-plots').replaceChildren();fallbackPlots();console.warn(e);});
-  }).catch(e=>{$('if-status').textContent='No se pudo cargar el modelo. Ejecuta exportar.py y recarga la página. '+e.message;console.error(e);});
+  const MSG='Sin resultados todavía: carga un CSV en Inicio y pulsa «Entrenar los 3 modelos».';
+  function vacio(){
+    d=undefined;limpiar();
+    $('if-status').textContent=MSG;$('if-training').textContent=MSG;$('if-threshold').textContent='—';$('if-config').textContent='';
+    $('if-submit').disabled=true;$('if-example').disabled=true;root.querySelectorAll('[data-if-preset]').forEach(b=>b.disabled=true);
+  }
+  window.IF_API.vaciar=vacio;
+  vacio();
 })();

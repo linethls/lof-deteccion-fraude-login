@@ -14,8 +14,36 @@ function construir(){
   modeloLOF = window.ENTRENADOR.crearLOF(X_train, K);
   $('disclaimer').innerHTML = "Modelo real cargado: <b>" + D.n_train_total + "</b> accesos normales, umbral de alerta = <b>" + THR.toFixed(3) + "</b>.";
 }
+var fmt = function(n){ return Number(n).toLocaleString('es'); };
+var d3 = function(v){ return v.toFixed(3).replace('.', ','); };
+var p1 = function(v){ return (v * 100).toFixed(1).replace('.', ',') + ' %'; };
+var celda = function(v){ return '<div class="m">' + d3(v) + '</div><div class="mbar"><i style="width:' + (v * 100).toFixed(1) + '%"></i></div>'; };
+// Resultados de LOF en la prueba del CSV cargado (los calcula js/entrenamiento.js)
+function mostrar(){
+  var r = window.ENTRENADOR && window.ENTRENADOR.resultados.lof; if(!r) return;
+  var c = r.c, cu = r.cu, P = c.tp + c.fn, alertas = c.tp + c.fp;
+  var rec = P ? c.tp / P : 0, pre = alertas ? c.tp / alertas : 0;
+  var f1m = (rec + pre) ? 2 * rec * pre / (rec + pre) : 0, acc = r.n ? (c.tp + c.tn) / r.n : 0;
+  $('lof-vacio').style.display = 'none'; $('lof-contenido').style.display = '';
+  $('lof-res-sub').innerHTML = 'Prueba con <b>' + fmt(r.n) + ' accesos</b>, de los cuales <b>' + fmt(P) + ' eran ataques reales</b>. Barras más largas = mejor resultado.';
+  var vs = r.variantes || [], mejorAuc = vs.reduce(function(a, v){ return v.m.auc > a ? v.m.auc : a; }, -1);
+  $('lof-t-body').innerHTML = vs.map(function(v){
+    var esMejor = v.m.auc === mejorAuc;
+    return '<tr' + (esMejor ? ' class="best"' : '') + '><td>' + (esMejor ? '★ ' : '') + v.nombre + '<small>' + v.sub + '</small></td>' +
+      '<td>' + celda(v.m.ap) + '</td><td>' + celda(v.m.auc) + '</td><td>' + celda(v.m.recall) + '</td><td>' + celda(v.m.precision) + '</td><td>' + celda(v.m.f1) + '</td><td>' + celda(v.m.accuracy) + '</td></tr>';
+  }).join('');
+  $('lof-gloss').innerHTML =
+    '<div><b>Recall ' + p1(rec) + '</b><span>De ' + fmt(P) + ' ataques reales, el modelo detectó ' + fmt(c.tp) + '.</span></div>' +
+    '<div><b>Precisión ' + p1(pre) + '</b><span>De cada 100 alertas, unas ' + Math.round(pre * 100) + ' fueron ataques reales.</span></div>' +
+    '<div><b>F1 ' + p1(f1m) + '</b><span>Un solo número que equilibra recall y precisión.</span></div>' +
+    '<div><b>Accuracy ' + p1(acc) + '</b><span>De cada 100 accesos, ' + Math.round(acc * 100) + ' se clasificaron bien (normales y ataques).</span></div>' +
+    '<div><b>AUC ' + d3(cu.auc) + '</b><span>Qué tan bien separa lo normal de lo raro (0,5 = azar).</span></div>' +
+    '<div><b>AP ' + d3(cu.ap) + '</b><span>Resume la calidad de las alertas (el azar equivale a la proporción de ataques).</span></div>';
+  $('lof-tn').textContent = fmt(c.tn); $('lof-fp').textContent = fmt(c.fp);
+  $('lof-fn').textContent = fmt(c.fn); $('lof-tp').textContent = fmt(c.tp);
+  $('lof-cm-nota').innerHTML = 'El modelo detectó el <b>' + p1(rec) + '</b> de los ataques (' + fmt(c.tp) + ' de ' + fmt(P) + ') y lanzó ' + fmt(alertas) + ' alertas, de las cuales ' + fmt(c.tp) + ' eran reales.';
+}
 function score(q){ return modeloLOF.score(q); }
-construir();
 
 // Primero estandarizar con el scaler y DESPUÉS multiplicar por el peso,
 // igual que en exportar_para_html.py (X_fit = normales[:, sin_cont] * pesos).
@@ -56,6 +84,7 @@ function actualizarTabla(ctx){
 }
 
 function render(ctx){
+  if(!modeloLOF) return 0;
   var S = ctx.S, home = ctx.home, infoHome = ctx.infoHome, infoDest = ctx.infoDest, u = ctx.usuario;
 
   $('rf-flag').textContent=infoHome.flag;
@@ -107,5 +136,10 @@ function render(ctx){
 
 A.registrar('lof', { render: render });
 // Lo llama js/entrenamiento.js cuando se reentrena LOF con un CSV nuevo
-A.lofActualizar = function(){ construir(); A.render(); };
+A.lofActualizar = function(){ construir(); mostrar(); A.render(); };
+A.lofVaciar = function(){
+  modeloLOF = null;
+  $('lof-vacio').style.display = ''; $('lof-contenido').style.display = 'none';
+};
+if(D.desdeCSV){ construir(); mostrar(); }
 })();

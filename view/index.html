@@ -29,7 +29,7 @@
 <!-- Dataset de entrenamiento: solo se ve en Inicio; entrena los tres modelos con el mismo CSV -->
 <div class="card" id="card-dataset">
   <div class="step"><b><svg class="i"><use href="#i-upload"/></svg></b> Dataset de entrenamiento</div>
-  <p class="res-sub">CSV de accesos en formato RBA. El navegador utiliza solo los primeros 30 000 accesos. Para incluir tomas de cuenta del archivo RBA original, selecciona rba_reducido.csv. Los modelos que elijas se entrenan con las mismas cuentas y se prueban con los mismos accesos.</p>
+  <p class="res-sub">CSV de accesos en formato RBA. El navegador utiliza solo los primeros 30 000 accesos. Para incluir tomas de cuenta del archivo RBA original, selecciona rba_reducido.csv. Los tres modelos se entrenan con las mismas cuentas y se prueban con los mismos accesos.</p>
   <details class="ds-cols"><summary>Columnas necesarias</summary>
     <p class="note"><b>Para todos los modelos:</b> User ID, Login Timestamp, Country, Browser Name and Version, Device Type, Login Successful, Is Account Takeover.<br><b>Además, para LOF e Isolation Forest:</b> IP Address, ASN, OS Name and Version.</p>
   </details>
@@ -37,8 +37,7 @@
   <input type="file" id="ds-file" accept=".csv,text/csv">
   <output id="ds-estado" class="note" role="status">Ningún archivo seleccionado.</output>
   <dl class="ds-resumen" id="ds-resumen" hidden></dl>
-  <label class="l">Modelos a entrenar</label>
-  <div class="seg modelsel" id="ds-modelos"></div>
+  <p class="note">Con este CSV se entrenan siempre los tres modelos (LOF, Deep Learning e Isolation Forest), con las mismas cuentas y los mismos accesos de prueba, para que las métricas sean comparables.</p>
   <div class="ds-fila" id="ds-epocas-fila">
     <label class="l" for="ds-epocas">Épocas de Deep Learning</label>
     <select id="ds-epocas" class="user-select"><option>1</option><option selected>3</option><option>5</option><option>15</option><option>35</option></select>
@@ -55,11 +54,12 @@
 
 <!-- ===== INICIO: 1, 2, mapa geográfico y resultados ===== -->
 <section class="tabpanel on" id="tab-principal" role="tabpanel">
+<div class="card vacio" id="aviso-vacio" style="min-height:160px"><h2>Sin datos todavía</h2><p>Carga un CSV en el cuadro «Dataset de entrenamiento» y pulsa «Entrenar los 3 modelos». Aquí aparecerán el dueño de la cuenta, el simulador de fraude y el mapa.</p></div>
 <div class="main-grid">
   <div class="card">
     <div class="step"><b>2</b> Nuevo inicio de sesión</div>
     <div class="pre">
-      <button class="simular" id="btn-simular"><svg class="i"><use href="#i-play"/></svg> Simular ataque</button>
+      <button class="simular" id="btn-simular"><svg class="i"><use href="#i-play"/></svg> Simular fraude</button>
       <button data-p="casa"><svg class="i"><use href="#i-home"/></svg> Normal</button>
       <button data-p="bol"><svg class="i"><use href="#i-globe"/></svg> Extraño</button>
       <button data-p="viaje"><svg class="i"><use href="#i-plane"/></svg> Viaje</button>
@@ -123,10 +123,10 @@
 <script src="data/data.js"></script>
 <!-- data/mapa.js define window.MAPA_LAND_D y window.MAPA_BORD_D -->
 <script src="data/mapa.js"></script>
-<script src="js/app.js?v=4"></script>
-<script src="data/metricas.js?v=6"></script>
-<script src="js/comparacion.js?v=9"></script>
-<script src="js/entrenamiento.js?v=7"></script>
-<script src="js/cargador.js?v=7"></script>
+<script src="js/app.js?v=5"></script>
+<script src="data/metricas.js?v=7"></script>
+<script src="js/comparacion.js?v=10"></script>
+<script src="js/entrenamiento.js?v=11"></script>
+<script src="js/cargador.js?v=11"></script>
 </body>
 </html>
