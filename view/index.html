@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Detección de fraudes en inicios de sesión</title>
-<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/styles.css?v=9">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/></symbol><symbol id="i-plane" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></symbol><symbol id="i-shield-ok" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol><symbol id="i-shield-bad" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M12 8v5"/><path d="M12 16v.01"/></symbol><symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5"/><path d="M12 18v.01"/></symbol><symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0"/><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5v.01"/></symbol><symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5v.01"/><path d="M7 16.5v.01"/></symbol><symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 20h20"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></symbol><symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8v.01"/></symbol><symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M8 12l2 2M11 9l2 2M14 6l2 2"/></symbol><symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/></symbol><symbol id="i-bars" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-9"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></symbol></svg>
@@ -29,7 +29,7 @@
 <!-- Dataset de entrenamiento: solo se ve en Inicio; entrena los tres modelos con el mismo CSV -->
 <div class="card" id="card-dataset">
   <div class="step"><b><svg class="i"><use href="#i-upload"/></svg></b> Dataset de entrenamiento</div>
-  <p class="res-sub">CSV de accesos en formato RBA. Se leen hasta 30 000 registros en tu navegador. Los modelos que elijas se entrenan con las mismas cuentas y se prueban con los mismos accesos.</p>
+  <p class="res-sub">CSV de accesos en formato RBA. El navegador utiliza solo los primeros 30 000 accesos. Para incluir tomas de cuenta del archivo RBA original, selecciona rba_reducido.csv. Los modelos que elijas se entrenan con las mismas cuentas y se prueban con los mismos accesos.</p>
   <details class="ds-cols"><summary>Columnas necesarias</summary>
     <p class="note"><b>Para todos los modelos:</b> User ID, Login Timestamp, Country, Browser Name and Version, Device Type, Login Successful, Is Account Takeover.<br><b>Además, para LOF e Isolation Forest:</b> IP Address, ASN, OS Name and Version.</p>
   </details>
@@ -95,6 +95,8 @@
   <div class="step"><svg class="i"><use href="#i-bars"/></svg> Comparación de modelos</div>
   <p class="res-sub">Elige los modelos que quieres comparar. Prueba con <b>2 065 accesos</b>, de los cuales <b>35 eran ataques reales</b>.</p>
   <div class="seg modelsel" id="modelsel"></div>
+  <p class="note" id="comp-note"></p>
+  <div id="comp-chart" aria-hidden="true"></div>
 
   <div class="sc" style="margin-top:12px">
     <table class="res" id="comp-table"></table>
@@ -105,7 +107,6 @@
     <div><b>Recall</b><span>De los ataques reales, cuántos logró detectar.</span></div>
     <div><b>F1</b><span>Un solo número que equilibra recall y precisión. Sube solo si ambos son buenos.</span></div>
   </div>
-  <div class="note" id="comp-note"></div>
   <div class="note">Ojo con el accuracy: solo 35 de 2 065 accesos son ataques, así que un modelo que dijera siempre «normal» tendría 98,3 %. Por eso importan más Recall y F1.</div>
 </div>
 </section>
@@ -124,8 +125,8 @@
 <script src="data/mapa.js"></script>
 <script src="js/app.js?v=4"></script>
 <script src="data/metricas.js?v=6"></script>
-<script src="js/comparacion.js?v=6"></script>
-<script src="js/entrenamiento.js?v=6"></script>
-<script src="js/cargador.js?v=5"></script>
+<script src="js/comparacion.js?v=9"></script>
+<script src="js/entrenamiento.js?v=7"></script>
+<script src="js/cargador.js?v=7"></script>
 </body>
 </html>

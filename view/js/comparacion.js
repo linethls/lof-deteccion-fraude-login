@@ -32,8 +32,47 @@ function chips(){
   }).join('');
 }
 
+// La tabla accesible contiene los mismos valores que las barras.
+function grafica(modelos){
+  var chart = $('comp-chart');
+  chart.replaceChildren();
+  if(!modelos.length) return;
+  function nodo(parent,tag,clase,texto){
+    var el = document.createElement(tag);
+    el.className = clase;
+    if(texto) el.textContent = texto;
+    parent.appendChild(el);
+    return el;
+  }
+  var leyenda = nodo(chart,'div','comp-leyenda');
+  modelos.forEach(function(m){
+    var d = M[m] || {};
+    nodo(leyenda,'span','',(d.nombre || m)+(d.referencia?' · referencia':d.anterior?' · guardada':'')).dataset.modelo = m;
+  });
+  var scroll = nodo(chart,'div','comp-scroll');
+  var plot = nodo(scroll,'div','comp-plot');
+  for(var i=0;i<=100;i+=20){
+    var linea = nodo(plot,'div','comp-linea');
+    linea.style.bottom = i+'%';
+    nodo(linea,'span','',i+' %');
+  }
+  METS.forEach(function(x){
+    var grupo = nodo(plot,'div','comp-grupo');
+    nodo(grupo,'strong','comp-metrica',x.k==='accuracy'?'Exactitud':x.n);
+    modelos.forEach(function(m){
+      var v = val(m,x.k), etiqueta = v===null?'—':pct(v);
+      var barra = nodo(grupo,'div','comp-barra');
+      barra.dataset.modelo = m;
+      barra.style.height = (v===null?0:100*v)+'%';
+      barra.title = ((M[m] || {}).nombre || m)+' · '+x.n+' · '+(v===null?'Sin datos':etiqueta);
+      nodo(barra,'b','',etiqueta);
+    });
+  });
+}
+
 function tabla(){
   var act = ORDEN.filter(function(m){ return sel[m]; });
+  grafica(act);
   var conDatos = act.filter(function(m){ return !pendiente(m); });
   var best = {};
   var comparable = conDatos.length >= 2 && conDatos.every(function(m){
@@ -81,7 +120,7 @@ $('modelsel').onclick = function(e){
 var card = $('comp-table').closest('.card');
 if(card){
   var intro=card.querySelector('.res-sub');
-  if(intro) intro.textContent='Las casillas muestran u ocultan filas. Para actualizar las métricas con tu CSV, selecciona los modelos en Inicio y pulsa el botón de entrenamiento.';
+  if(intro) intro.textContent='Las casillas muestran u ocultan modelos en la gráfica y la tabla. Para actualizar las métricas con tu CSV, selecciona los modelos en Inicio y pulsa el botón de entrenamiento.';
   var notas=card.querySelectorAll('.note');
   notas.forEach(function(n){if(n.id!=='comp-note' && n.textContent.indexOf('accuracy')!==-1)n.textContent='En datos desbalanceados, Accuracy por sí sola puede ser engañosa. Considera también Precision, Recall y F1.';});
 }

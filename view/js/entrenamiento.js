@@ -383,7 +383,7 @@ async function alCargarArchivo(){
     if(!lec.extras) aviso += ' Faltan las columnas ' + lec.faltan.join(', ') + ': LOF e Isolation Forest las tratarán como «sin cambios» y serán menos precisos.';
     if(!ataquesTest) aviso += ' La prueba no tiene tomas de cuenta: Recall y F1 saldrán en 0 %.';
     var totalAtaques = estado.filas.reduce(function(n, r){ return n + r.incident; }, 0);
-    if(!totalAtaques) aviso = 'Atención: este CSV no tiene ninguna fila con Is Account Takeover = True en los primeros ' + fmt(estado.filas.length) + ' registros. Los modelos entrenan, pero no habrá ataques para medir ni para el simulador. Usa un CSV que conserve las cuentas atacadas (por ejemplo el generado por muestreo.py). ' + aviso;
+    if(!totalAtaques) aviso = 'Atención: este CSV no tiene ninguna fila con Is Account Takeover = True en los primeros ' + fmt(estado.filas.length) + ' registros. Los modelos entrenan, pero no habrá ataques para medir ni para el simulador. Para evaluar ataques, selecciona rba_reducido.csv y vuelve a entrenar. ' + aviso;
     mensaje(aviso, !totalAtaques);
     pintarChips(); pintarProgreso();
     dlCargarDataset().catch(function(e){ console.warn('Deep Learning aún no recibió el dataset:', e.message); });

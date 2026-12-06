@@ -494,3 +494,19 @@ table.res tr.best td:first-child::before{content:none}
 .ds-prog li.err .st{color:var(--bad)}
 .ds-prog progress{grid-column:2;width:100%;height:6px;accent-color:var(--pri)}
 @media(max-width:600px){.ds-prog li{grid-template-columns:1fr}.ds-prog progress{grid-column:1}}
+
+#comp-chart:not(:empty){margin:16px 0;border:1px solid var(--bd);border-radius:12px;padding:16px 8px}
+#comp-chart [data-modelo=lof]{--serie:var(--pri)}
+#comp-chart [data-modelo=dl]{--serie:#aa78e9}
+#comp-chart [data-modelo=iforest]{--serie:#21b7ac}
+.comp-leyenda{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 22px;font-size:14px}
+.comp-leyenda span::before{content:"";display:inline-block;width:13px;height:13px;border-radius:3px;background:var(--serie);margin-right:7px;vertical-align:middle}
+.comp-scroll{overflow-x:auto}
+.comp-plot{position:relative;display:flex;height:clamp(230px,30vw,360px);min-width:720px;margin:36px 12px 40px 54px}
+.comp-linea{position:absolute;width:100%;border-top:1px solid var(--bd)}
+.comp-linea span{position:absolute;right:calc(100% + 8px);transform:translateY(-50%);white-space:nowrap;color:var(--mu);font-size:13px}
+.comp-grupo{position:relative;flex:1;display:flex;justify-content:center;align-items:flex-end;gap:4%}
+.comp-metrica{position:absolute;top:calc(100% + 10px);font-size:15px}
+.comp-barra{position:relative;width:25%;max-width:68px;background:var(--serie);border-radius:5px 5px 0 0}
+.comp-barra b{position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums;background:var(--card)}
+#comp-table .mbar{display:none}

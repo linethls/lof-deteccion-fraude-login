@@ -2,6 +2,18 @@
 const el = id => document.getElementById(id);
 // Dentro de la página principal (iframe) el CSV llega desde Inicio y los resultados se publican en la comparación.
 const embedded = window.parent !== window;
+if (embedded && window.frameElement) {
+  const syncTheme = () => {
+    const theme = parent.getComputedStyle(parent.document.body);
+    for (const key of ["--bg","--card","--tx","--mu","--bd","--pri","--ok","--wa","--bad","--soft"]) {
+      const value = theme.getPropertyValue(key);
+      if (value) document.documentElement.style.setProperty(key,value);
+    }
+  };
+  syncTheme();
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change",syncTheme);
+}
+
 const parentOrigin = location.origin === "null" ? "*" : location.origin;
 const avisar = (tipo, datos = {}) => { if (embedded) parent.postMessage({ tipo, ...datos }, parentOrigin); };
 let ultimaMetrica = null;
@@ -148,13 +160,13 @@ function openDetectedIncident(){
   el("incidentDialog").showModal();
 }
 function confusionTable(name,rows){
-  const peak=Math.max(1,...rows.flat());
-  const cell=value=>{
-    const intensity=value/peak;
-    return '<td style="background:color-mix(in srgb,var(--pri) '+Math.round(75*intensity)+'%,var(--card));color:'+(intensity>.60?'var(--card)':'var(--tx)')+'">'+fmt(value,0)+'</td>';
+  const labels=[["Normal sin alerta","Falsa alerta"],["Ataque omitido","Ataque detectado"]];
+  const cell=(value,i,j)=>{
+    const color=i===j?"ok":i?"bad":"wa";
+    return '<td style="--resultado:var(--'+color+')">'+fmt(value,0)+'<small>'+labels[i][j]+'</small></td>';
   };
   return '<figure><figcaption>'+name+'</figcaption><table class="heatmap"><thead><tr><th>Etiqueta real</th><th>Sin alerta</th><th>Alerta</th></tr></thead><tbody>'+
-    rows.map((row,i)=>'<tr><th scope="row">'+(i?'Toma de cuenta':'Sin marca')+'</th>'+row.map(cell).join('')+'</tr>').join('')+'</tbody></table></figure>';
+    rows.map((row,i)=>'<tr><th scope="row">'+(i?'Toma de cuenta':'Sin marca')+'</th>'+row.map((value,j)=>cell(value,i,j)).join('')+'</tr>').join('')+'</tbody></table></figure>';
 }
 function scoreHistogram(name){
   const scores=records.map(r=>r.score), threshold=thresholds[0];

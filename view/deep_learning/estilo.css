@@ -104,7 +104,10 @@ figure{margin:0;min-width:0}figcaption{text-align:center;font-weight:700;margin:
 figure small{display:block;text-align:center;margin-top:4px}
 figure svg{width:100%;display:block}figure svg text{font:12px "Inter",system-ui,sans-serif;fill:var(--mu)}
 figure svg .grid{stroke:var(--bd)}figure svg .h0{fill:var(--pri)}figure svg .h1{fill:var(--wa)}figure svg .th{stroke:var(--bad);stroke-width:2.5;stroke-dasharray:6 4}
-.heatmap td,.heatmap th{text-align:center}.heatmap td{height:70px;font-size:22px;font-weight:700;border:1px solid var(--card)}.heatmap th:first-child{text-align:left}
+.heatmap td,.heatmap th{text-align:center}.heatmap{table-layout:fixed;border-collapse:separate;border-spacing:5px}
+.heatmap th,.heatmap td{white-space:normal;overflow-wrap:anywhere;padding:8px 3px}
+.heatmap td{height:110px;font-size:clamp(18px,2vw,28px);font-weight:700;color:var(--resultado);background:color-mix(in srgb,var(--resultado) 11%,var(--card));border:1px solid color-mix(in srgb,var(--resultado) 60%,var(--card));border-radius:8px}
+.heatmap td small{display:block;margin-top:6px;font-size:13px;font-weight:400;color:var(--mu)}.heatmap th:first-child{text-align:left}
 .histKey{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 10px;font-size:12px;color:var(--mu)}
 .histKey span:before{content:"";display:inline-block;width:16px;height:8px;margin-right:6px;background:var(--pri)}.histKey span:nth-child(2):before{background:var(--wa)}.histKey span:last-child:before{height:0;border-top:2px dashed var(--bad);background:none;vertical-align:middle}
 
