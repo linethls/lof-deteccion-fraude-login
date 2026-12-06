@@ -20,12 +20,13 @@ function cargarJS(src){
 
 MODELOS.forEach(function(m){
   var panel = document.getElementById('tab-' + m.id);
-  fetch('html/' + m.archivo + '.html')
+  var version = m.id === 'dl' ? '?v=5' : '?v=4';
+  fetch('html/' + m.archivo + '.html' + version)
     .then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
     .then(function(html){
       panel.innerHTML = html;
       cargarCSS('css/' + m.archivo + '.css');
-      cargarJS('js/' + m.archivo + '.js?v=4');
+      cargarJS('js/' + m.archivo + '.js' + version);
     })
     .catch(function(e){
       panel.innerHTML = '<div class="card vacio"><h2>No se pudo cargar ' + m.nombre + '</h2>' +

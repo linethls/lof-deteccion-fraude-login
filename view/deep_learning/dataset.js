@@ -146,11 +146,9 @@ function installDataset(data){
 function updateAccess(){
   const trained=!!DATA.rows && !pendingDataset;
   const prepared=trained || !!pendingDataset;
-  for(const button of document.querySelectorAll("[data-view],[data-next]")){
-    const view=button.dataset.view || button.dataset.next;
-    button.disabled=view==="aprendizaje"?!prepared:view!=="datos"&&!trained;
-    if(button.dataset.next)button.hidden=button.disabled;
-  }
+  el("aprendizaje").hidden=!prepared;
+  el("detector").hidden=el("evaluacion").hidden=!trained;
+  if(!trained)stopFeed();
   el("sampleSummary").hidden=el("fileBanner").hidden=!prepared;
   if(embedded){el("uploadBox").hidden=true;el("embedNotice").hidden=prepared}
   el("epoch").closest("article").hidden=el("curve").closest("article").hidden=!trained;

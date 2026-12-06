@@ -1,8 +1,7 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Deep Learning · Autoencoder</title><link rel="stylesheet" href="estilo.css"><script defer src="experimentos.js"></script><script defer src="mapa.js"></script><script defer src="dataset.js"></script><script defer src="app.js"></script></head>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Deep Learning · Autoencoder</title><link rel="stylesheet" href="estilo.css"><script defer src="experimentos.js"></script><script defer src="mapa.js"></script><script defer src="dataset.js?v=2"></script><script defer src="app.js?v=2"></script></head>
 <body>
 <main>
-<nav class="seg" aria-label="Secciones"><button data-view="datos" aria-pressed="true">1. Dataset</button><button data-view="aprendizaje" aria-pressed="false">2. Entrenamiento</button><button data-view="detector" aria-pressed="false">3. Datos de prueba</button><button data-view="evaluacion" aria-pressed="false">4. Resultados</button></nav>
 <p class="note" id="pageText">Selecciona tu archivo de accesos para empezar.</p>
 
 <section id="datos">
@@ -16,10 +15,9 @@
     <div class="controls"><label>Archivo CSV<input type="file" accept=".csv,text/csv" id="csvFile"></label></div>
     <output id="csvStatus" role="status"></output></article>
   <article class="card" id="sampleSummary" hidden><div class="step"><b>2</b> Accesos del archivo</div><dl class="sampleCounts" id="prep"></dl></article>
-  <div><button class="primary" hidden data-next="aprendizaje">Continuar al entrenamiento</button></div>
 </section>
 
-<section id="aprendizaje" hidden>
+<section id="aprendizaje" hidden><h2>Entrenamiento</h2>
   <article class="card"><div class="step"><b>1</b> Entrenamiento del autoencoder</div>
     <p>Elige cuántas épocas entrenar. Los cambios duran hasta que recargues la página.</p>
     <div class="controls"><label>Épocas por ejecución<select id="extra"><option>1</option><option selected>3</option><option>5</option><option>15</option><option>35</option></select></label><button class="primary" id="fit">Continuar entrenamiento</button></div>
@@ -30,7 +28,6 @@
     <p id="lossNow"></p>
     <div id="liveReconstruction" hidden><h3>Reconstrucción durante el ajuste</h3><p id="liveRecord"></p><div id="liveBars"></div></div>
     <div id="fitReport" hidden><h3>Pérdida durante esta ejecución</h3><div class="scroll"><table><thead><tr><th>Época</th><th>Entrenamiento</th><th>Calibración</th></tr></thead><tbody id="fitLoss"></tbody></table></div></div>
-    <div><button data-next="detector">Ver detección en datos de prueba</button></div>
   </article>
   <article class="card"><div class="step"><b>2</b> Reconstrucción por época</div>
     <p id="trainingContext"></p><p>Elige una época para comparar el acceso original con su reconstrucción.</p>
@@ -39,7 +36,7 @@
     <canvas id="curve" role="img" aria-label="Error de entrenamiento, calibración y del acceso seleccionado por época"></canvas><p id="lossText"></p></article>
 </section>
 
-<section id="detector" hidden>
+<section id="detector" hidden><h2>Datos de prueba</h2>
   <article class="card"><div class="step"><b>1</b> Detección por orden de llegada</div>
     <p>Reproduce los accesos por fecha. El autoencoder evalúa cada intento con su error de reconstrucción.</p>
     <div class="controls"><label class="speed">Velocidad<select id="speed"><option value="240">Lenta</option><option selected value="100">Normal</option><option value="40">Rápida</option></select></label><button id="play">Reproducir</button><button id="rewind">Volver al inicio</button></div>
@@ -89,10 +86,9 @@
   <article class="card"><div class="step"><b>8</b> ¿Qué le costó reconstruir?</div>
     <p id="context"></p><p id="leading"></p><div id="finalBars"></div>
     <details><summary>Ver valores y errores exactos</summary><div class="scroll"><table><thead><tr><th>Señal</th><th>Entrada</th><th>Reconstrucción</th><th>Error al cuadrado</th></tr></thead><tbody id="signals"></tbody></table></div></details></article>
-  <div><button class="primary" data-next="evaluacion">Ver resultados de la prueba</button></div>
 </section>
 
-<section id="evaluacion" hidden>
+<section id="evaluacion" hidden><h2>Resultados</h2>
   <article class="card"><div class="step"><b>1</b> Métricas del detector</div><p id="evaluationIntro"></p>
     <div class="scroll"><table><thead><tr><th>Modelo</th><th>Umbral</th><th>Alertas</th><th>% de alertas</th><th>VP</th><th>FP</th><th>FN</th><th>VN</th><th>Precisión</th><th>Sensibilidad</th><th>F1</th><th>AP</th></tr></thead><tbody id="metrics"></tbody></table></div>
     <details><summary>Cómo leer las métricas</summary><p>VP y FP cuentan alertas con y sin toma de cuenta etiquetada. FN cuenta incidentes que pasaron sin alerta y VN cuenta los demás accesos sin alerta. La precisión indica qué proporción de las alertas corresponde a incidentes. La sensibilidad indica qué proporción de los incidentes se detectó.</p></details>

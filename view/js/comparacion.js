@@ -7,7 +7,7 @@ var METS = [
   {k:'recall',    n:'Recall',    s:'Ataques atrapados'},
   {k:'f1',        n:'F1',        s:'Equilibrio entre recall y precisión'}
 ];
-var sel = {lof:false, dl:false, iforest:false};
+var sel = {lof:true, dl:true, iforest:true};
 var $ = function(i){return document.getElementById(i)};
 
 function div(a,b){ return b ? a/b : 0; }
@@ -55,7 +55,7 @@ function tabla(){
       var nom = (M[m] && M[m].nombre) || m, pend = pendiente(m);
       var esBest = !pend && METS.some(function(x){ return best[x.k] !== undefined && val(m,x.k) === best[x.k]; });
       var d=M[m]||{}, total=typeof d.tp==='number'?d.tp+d.fp+d.fn+d.tn:null;
-      h += '<tr'+(esBest?' class="best"':'')+'><td>'+nom+(total!==null?'<small style="display:block;color:var(--mu)">Prueba: '+total+' accesos · '+(d.tp+d.fn)+' ataques</small>':'')+'</td>';
+      h += '<tr'+(esBest?' class="best"':'')+'><td>'+nom+(d.referencia?'<small style="display:block">Referencia · rba_reducido.csv · 3 épocas · percentil 95</small>':m==='dl' && pend?'<small style="display:block">Carga un CSV en Inicio y entrena Deep Learning.</small>':d.anterior?'<small style="display:block">Última evaluación guardada</small>':'')+(total!==null?'<small style="display:block;color:var(--mu)">Prueba: '+total+' accesos · '+(d.tp+d.fn)+' ataques</small>':'')+'</td>';
       METS.forEach(function(x){
         var v = val(m,x.k);
         if(v === null){ h += '<td><div class="m" style="color:var(--mu)">—</div><div class="mbar"><i style="width:0"></i></div></td>'; return; }
@@ -81,7 +81,7 @@ $('modelsel').onclick = function(e){
 var card = $('comp-table').closest('.card');
 if(card){
   var intro=card.querySelector('.res-sub');
-  if(intro) intro.textContent='Elige los modelos. Cada fila indica su conjunto de prueba cuando hay una matriz de confusión disponible.';
+  if(intro) intro.textContent='Las casillas muestran u ocultan filas. Para actualizar las métricas con tu CSV, selecciona los modelos en Inicio y pulsa el botón de entrenamiento.';
   var notas=card.querySelectorAll('.note');
   notas.forEach(function(n){if(n.id!=='comp-note' && n.textContent.indexOf('accuracy')!==-1)n.textContent='En datos desbalanceados, Accuracy por sí sola puede ser engañosa. Considera también Precision, Recall y F1.';});
 }

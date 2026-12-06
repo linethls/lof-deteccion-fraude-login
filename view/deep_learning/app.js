@@ -197,7 +197,7 @@ function evaluate(){
   el("confusion").innerHTML=confusionTable("Autoencoder",[[vn,fp],[fn,vp]]);
   el("scoreHistograms").innerHTML=scoreHistogram("Autoencoder");
   ultimaMetrica={vp,fp,fn,vn};
-  avisar("dl-metricas",{tp:vp,fp,fn,tn:vn,hash_test:DATA.hash_test||null});
+  avisar("dl-metricas",{version:DATA.version,tp:vp,fp,fn,tn:vn,hash_test:DATA.hash_test||null});
   renderFeed();drawPR();
 }
 function curve(){
@@ -263,7 +263,7 @@ async function entrenarAhora(){
   const ok=await continueTraining(pendingDataset);
   if(ok && pendingDataset && DATA.rows===pendingDataset.rows){
     pendingDataset=null;el("fit").textContent="Continuar entrenamiento";
-    updateAccess();curve();
+    updateAccess();showRecord();curve();drawPR();renderFeed();
   }
   return ok;
 }
@@ -276,6 +276,7 @@ window.addEventListener("message",async e=>{
   if(m.tipo==="dl-dataset"){
     try{
       const data=cargarCrudo(m.filas,m.nombre,m.truncado,new Map(m.grupos));
+      data.version=m.version;
       if(m.hash && data.hash_test!==m.hash)throw Error("El conjunto de prueba de Deep Learning no coincide con el de LOF e Isolation Forest.");
       avisar("dl-dataset-ok");
     }catch(err){pendingDataset=null;updateAccess();avisar("dl-error",{texto:err.message})}
@@ -294,28 +295,13 @@ el("play").onclick=playFeed;
 el("rewind").onclick=()=>{stopFeed();feedPosition=1;renderFeed()};
 el("download").onclick=downloadAlerts;
 el("toTraining").onclick=()=>{
-  document.querySelector('[data-view="aprendizaje"]').click();
   el("aprendizaje").scrollIntoView({block:"start"});
 };
 el("record").onchange=showRecord;
 el("showIncident").onclick=openDetectedIncident;
 el("next").onclick=()=>{el("record").value=String((current+1)%candidates.length);showRecord()};
-const pageText={
-  datos:"Selecciona tu archivo de accesos para empezar.",
-  detector:"Elige un registro reservado para prueba o simula un acceso y observa la decisión del autoencoder.",
-  aprendizaje:"Sigue el error del modelo y la reconstrucción del acceso época por época.",
-  evaluacion:"Compara las alertas del autoencoder con los incidentes etiquetados en la prueba."
-};
-document.querySelectorAll("nav button").forEach(button=>button.onclick=()=>{
-  document.querySelectorAll("nav button").forEach(b=>{const on=b===button;b.setAttribute("aria-pressed",String(on));el(b.dataset.view).hidden=!on});
-  el("pageText").textContent=pageText[button.dataset.view];
-  drawLiveLoss();curve();drawPR();if(el("detector").hidden)stopFeed();else {showRecord();renderFeed()}
-});
-document.querySelectorAll("[data-next]").forEach(button=>button.onclick=()=>{
-  document.querySelector('[data-view="'+button.dataset.next+'"]').click();window.scrollTo(0,0);
-});
-window.addEventListener("resize",()=>{drawLiveLoss();curve();drawPR();if(!el("detector").hidden){network(active.layers);drawMap();renderFeed()}});
-if(embedded){pageText.datos="El CSV se carga en Inicio. Aquí puedes seguir el entrenamiento del autoencoder y revisar sus resultados.";el("pageText").textContent=pageText.datos}
+window.addEventListener("resize",()=>{drawLiveLoss();curve();drawPR();if(!el("detector").hidden){if(active)network(active.layers);drawMap();renderFeed()}});
+if(embedded){el("pageText").textContent="El CSV se carga en Inicio. Aquí puedes seguir el entrenamiento del autoencoder y revisar sus resultados."}
 updateAccess();
 avisar("dl-listo");
 // Ajusta la altura del iframe al contenido (lo recibe js/deep_learning.js en la página principal)

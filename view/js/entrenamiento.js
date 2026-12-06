@@ -374,6 +374,10 @@ async function alCargarArchivo(){
     estado.grupo = asignarGrupos(estado.filas);
     mensaje('Preparando variables…'); await tick();
     estado.base = calcularBase(estado.filas, estado.grupo);
+    dlVersion++;
+    M.dl = referenciaDL;
+    try { sessionStorage.removeItem('dl-evaluacion'); } catch(e){ console.warn(e); }
+    window.COMPARACION.refrescar();
     var ataquesTest = pintarResumen();
     var aviso = file.name + ' listo: ' + fmt(estado.filas.length) + ' accesos' + (estado.truncado ? ' (se aplicó el límite de 30 000)' : '') + '.';
     if(!lec.extras) aviso += ' Faltan las columnas ' + lec.faltan.join(', ') + ': LOF e Isolation Forest las tratarán como «sin cambios» y serán menos precisos.';
@@ -547,6 +551,14 @@ function resumenTexto(c, rz){
 }
 
 /* ---------- Deep Learning (pestaña en iframe) ---------- */
+var dlVersion = 0, referenciaDL = M.dl;
+try {
+  var anterior = JSON.parse(sessionStorage.getItem('dl-evaluacion'));
+  if(anterior && ['tp','fp','fn','tn'].every(k => Number.isInteger(anterior[k]) && anterior[k]>=0)){
+    M.dl = Object.assign(anterior, {nombre:'Deep Learning', anterior:true});
+    window.COMPARACION.refrescar(['dl']);
+  }
+} catch(e){ console.warn(e); }
 var dlEspera = null, dlListoRes = [];
 function dlFrame(){ return document.querySelector('#tab-dl .dl-frame'); }
 function dlEnviar(msg){
@@ -567,7 +579,7 @@ function dlCargarDataset(){
   estado.dlPromesa = (async function(){
     await dlListo();
     var espera = dlEsperar(['dl-dataset-ok']);
-    dlEnviar({ tipo: 'dl-dataset', nombre: estado.nombre, truncado: estado.truncado, hash: estado.base.hash,
+    dlEnviar({ tipo: 'dl-dataset', version: dlVersion, nombre: estado.nombre, truncado: estado.truncado, hash: estado.base.hash,
                filas: estado.filas.map(function(r){ return { user: r.user, date: r.date, values: r.values, minute: r.minute, failed: r.failed, incident: r.incident, line: r.line }; }),
                grupos: Array.from(estado.grupo.entries()) });
     await espera;
@@ -602,8 +614,12 @@ window.addEventListener('message', function(e){
       estadoModelo('dl', String(m.texto || 'Entrenando…'), 'run', typeof m.valor === 'number' ? m.valor : undefined);
       break;
     case 'dl-metricas':
+      if(m.version !== dlVersion || !estado.filas || m.hash_test !== estado.base.hash) return;
+      estado.dlUsado = true;
+      estadoModelo('dl', 'Evaluación actualizada', 'ok', null);
       M.dl = { nombre: 'Deep Learning', tp: m.tp, fp: m.fp, fn: m.fn, tn: m.tn, hash_test: m.hash_test };
-      if(window.COMPARACION) window.COMPARACION.refrescar(['dl']);
+      try { sessionStorage.setItem('dl-evaluacion', JSON.stringify(M.dl)); } catch(e){ console.warn(e); }
+      window.COMPARACION.refrescar(['dl']);
       break;
     case 'ir-inicio': {
       var tab = document.querySelector('.tab[data-tab="principal"]'); if(tab) tab.click();
