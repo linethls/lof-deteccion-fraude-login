@@ -312,8 +312,7 @@ function marcarOk(k, ok){
   g.querySelectorAll('button').forEach(function(b){ var on = (b.dataset.v === '1') === !!ok; b.classList.toggle('on', on); b.classList.toggle('warn', on && b.dataset.v === '0'); b.setAttribute('aria-pressed', on); });
 }
 function poner(k, r){ CAMPOS.forEach(function(c){ $('sia-' + k + '-' + c).value = r[c] || ''; }); marcarOk(k, r.ok); }
-function listas(){
-  var u = $('sia-user').value.trim(), p = perfil(u), h = porUser.get(u) || [];
+function listas(h){
   var op = function(fn){ var s = new Set(); h.forEach(function(r){ var v = fn(r); if(v) s.add(v); }); return Array.from(s).slice(0, 60).map(function(v){ return '<option value="' + esc(v) + '">'; }).join(''); };
   [1, 2].forEach(function(k){
     $('sia-dl-' + k + '-ip').innerHTML = op(function(r){ return r.ip; });
@@ -363,11 +362,37 @@ var ESC = [
   { n: 'Casi a la misma hora, pero desde otro país (esperado: fraude por viaje imposible)', f: function(a, s){ return Object.assign({}, a, { fecha: sumarMin(a.fecha, 10), pais: s.pais, ip: s.ip, asn: s.asn }); } },
   { n: 'Mismo país, 12 horas después y con otro dispositivo (esperado: sospechoso)', f: function(a, s){ return Object.assign({}, a, { fecha: sumarMin(a.fecha, 720), nav: s.nav, os: s.os, dev: s.dev, ip: s.ip, asn: s.asn }); } }
 ], escIdx = 0;
-function rellenar(){
-  var u = $('sia-user').value.trim(); if(!porUser.has(u)) u = elegirUsuario();
-  var e = ESC[escIdx % ESC.length], a = habitual(u), s = sospechoso(u);
-  $('sia-user').value = u; poner(1, a); poner(2, e.f(a, s)); listas(); limpiar();
+var cuentaActual = '';
+function rellenar(u){
+  var e = ESC[escIdx % ESC.length], a = habitual(u);
+  poner(1, a); poner(2, e.f(a, e === ESC[0] ? null : sospechoso(u)));
   escIdx++;
+}
+// Solo cambiar de cuenta reemplaza los campos. Simular conserva la edición manual.
+function cargarPerfil(){
+  var u = $('sia-user').value.trim(), h = porUser.get(u);
+  if(u === cuentaActual) return !u || !!h;
+  var teniaPerfil = porUser.has(cuentaActual);
+  cuentaActual = u;
+  escIdx = 0;
+  limpiar();
+  listas(h || []);
+  var aviso = $('sia-perfil');
+  aviso.className = 'note';
+  aviso.textContent = '';
+  if(h){
+    rellenar(u);
+    aviso.textContent = h.length + (h.length === 1 ? ' acceso sin incidente' : ' accesos sin incidente') + ' · Ambos logins se simulan según el perfil de la cuenta.';
+  } else {
+    if(teniaPerfil) inicioManual();
+    if(u){
+      aviso.className = 'sia-err';
+      aviso.textContent = E.estado.filas.some(function(r){ return r.user === u; })
+        ? 'Esta cuenta solo tiene incidentes registrados. Elige otra cuenta o borra el ID para simular manualmente.'
+        : 'ID no encontrado en los datos cargados. Revisa los dígitos y el signo, o borra el ID para simular manualmente.';
+    }
+  }
+  return !u || !!h;
 }
 function iniciar(){
   var panel = $('sia');
@@ -380,22 +405,31 @@ function iniciar(){
     '<datalist id="sia-users">' + us + '</datalist>' +
     '<div class="sia-top"><div class="sia-f sia-fu"><label class="l" for="sia-user">Usuario (ID opcional)</label><input class="sia-in" id="sia-user" type="text" autocomplete="off" spellcheck="false" list="sia-users" placeholder="Sin ID, se compara el login 2 con el 1"></div>' +
     '<button type="button" class="sia-mini" id="sia-rellenar">Rellenar ejemplo</button></div>' +
+    '<div id="sia-perfil" role="status"></div>' +
     '<div class="sia-regs">' + formulario(1) + formulario(2) + '</div>' +
     '<div class="sia-acc"><button type="button" class="ds-btn" id="sia-go">Simular</button></div>' +
     '<div class="sia-res sia-full" id="sia-veredicto" aria-live="polite"></div>' +
     '<div class="sia-regs"><div class="sia-res" id="sia-res-1"></div><div class="sia-res" id="sia-res-2"></div></div>' +
     '';
+  cuentaActual = '';
   escIdx = 0;
+  limpiar();
+  inicioManual();
+}
+function inicioManual(){
   var ahora = new Date();
   var fecha = new Date(ahora.getTime() - ahora.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  $('sia-1-fecha').value = sumarMin(fecha, -180);
-  $('sia-2-fecha').value = fecha;
-  $('sia-1-pais').value = $('sia-2-pais').value = 'BO';
+  poner(1, {fecha: sumarMin(fecha, -180), pais: 'BO', dev: 'desktop', ok: true});
+  poner(2, {fecha: fecha, pais: 'BO', dev: 'desktop', ok: true});
 }
 function simular(){
-  actualizarAlEditar = true;
   clearTimeout(pendiente);
   if(!listo()) return iniciar();
+  if(!cargarPerfil()){
+    $('sia-veredicto').textContent = $('sia-perfil').textContent;
+    return;
+  }
+  actualizarAlEditar = true;
   var v = $('sia-veredicto'), r1 = $('sia-res-1'), r2 = $('sia-res-2'), f1 = $('sia-1-fecha').value, f2 = $('sia-2-fecha').value;
   var err = function(t){ ult = null; v.innerHTML = '<p class="sia-err">' + esc(t) + '</p>'; r1.innerHTML = ''; r2.innerHTML = ''; };
   var a = evaluar(1); if(a.error) return err(a.error);
@@ -416,13 +450,22 @@ function simular(){
 var panel = $('sia'), btn = $('sia-abrir');
 btn.onclick = function(){
   var abrir = panel.hidden;
+  btn.textContent = abrir ? 'Cerrar simulador' : 'Abrir simulador';
   panel.hidden = !abrir; btn.setAttribute('aria-expanded', abrir ? 'true' : 'false');
   if(abrir){ iniciar(); panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
 };
 panel.addEventListener('click', function(e){
   var t = e.target.closest('button'); if(!t) return;
   if(t.id === 'sia-go') return simular();
-  if(t.id === 'sia-rellenar') return rellenar();
+  if(t.id === 'sia-rellenar'){
+    if(!$('sia-user').value.trim()) $('sia-user').value = elegirUsuario();
+    var anterior = cuentaActual;
+    if(cargarPerfil() && cuentaActual && anterior === cuentaActual){
+      limpiar();
+      rellenar(cuentaActual);
+    }
+    return;
+  }
   if(t.dataset.ver){ if(ult) conectar(t.dataset.ver === '1' ? ult.a : ult.b, ult.q, true); return; }
   var g = t.closest('.seg[data-v]'); if(g){ marcarOk(g.id.split('-')[1], t.dataset.v === '1'); actualizar(); }
 });
@@ -431,10 +474,11 @@ function actualizar(){
   if(actualizarAlEditar) pendiente = setTimeout(simular, 250);
   else limpiar();
 }
-panel.addEventListener('input', actualizar);
-panel.addEventListener('change', function(e){
-  if(e.target.id === 'sia-user') listas();
+function editar(e){
+  if(e.target.id === 'sia-user') return cargarPerfil();
   actualizar();
-});
-['dataset:cargado', 'dataset:entrenado'].forEach(function(ev){ document.addEventListener(ev, function(){ construido = null; if(!panel.hidden) iniciar(); }); });
+}
+panel.addEventListener('input', editar);
+panel.addEventListener('change', editar);
+['dataset:cargado', 'dataset:entrenado'].forEach(function(ev){ document.addEventListener(ev, function(){ limpiar(); construido = null; if(!panel.hidden) iniciar(); }); });
 })();
