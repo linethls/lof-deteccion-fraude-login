@@ -116,12 +116,13 @@ function resumenListas(){
   });
   var sa = $('sel-actual'); if(!sa) return;
   if(sel.tipo){
-    var T2 = TIPOS[sel.tipo], a = listaDe(sel.tipo)[sel.i];
+    var T2 = TIPOS[sel.tipo], a = sel.item || listaDe(sel.tipo)[sel.i];
     sa.hidden = false; sa.className = 'sel-actual t-' + sel.tipo;
-    sa.innerHTML = ic(T2.ico) + '<b>Simulando ' + T2.nombre.toLowerCase() + ' ' + (sel.i + 1) + ':</b> ' + (a ? rutaFraude(a) : 'ejemplo');
+    sa.innerHTML = ic(T2.ico) + '<b>Simulando ' + (sel.item && sel.item.etiqueta ? sel.item.etiqueta : T2.nombre.toLowerCase() + ' ' + (sel.item ? 'de la fila ' + sel.item.fila + ' (Excel)' : sel.i + 1)) + ':</b> ' + (a ? rutaFraude(a) : 'ejemplo');
   } else sa.hidden = true;
 }
 function cancelSim(){
+  if(window.MapaSim) MapaSim.limpiar();
   simId++; sel = { tipo: null, i: -1 }; marcarFila(); resumenListas();
   if($('sim-paso')) $('sim-paso').textContent = AYUDA_SIM;
 }
@@ -294,6 +295,31 @@ function puntuarIF(raw){
   });
   return { score: Math.pow(2, -total / m.normalizador), umbral: m.umbral };
 }
+// Explicación propia de Isolation Forest. Se vuelve a puntuar el MISMO acceso con cada variable puesta en su valor habitual:
+// lo que baja el puntaje es lo que facilitó aislarlo. También se traduce el puntaje a "pasos" promedio de los árboles.
+function explicarIF(pais, base, rBase){
+  var E = window.ENTRENADOR, m = E && E.resultados && E.resultados.iforest && E.resultados.iforest.modelo;
+  if(!m || !rBase) return null;
+  var c = m.normalizador / m.arboles.length, t0 = 2 * Math.PI * usuarioActivo.hora / 24;
+  function sin(i, valor){ var r = base.slice(); r[i] = valor; return puntuarIF(r); }
+  var cf = [
+    { id: 'hora', nombre: 'Hora del acceso', valor: fh(S.h), r: (function(){ var r = base.slice(); r[0] = Math.sin(t0); r[1] = Math.cos(t0); return puntuarIF(r); })() },
+    { id: 'pais', nombre: 'País nuevo para la cuenta', valor: pais ? 'Sí' : 'No', r: pais ? sin(3, 0) : null },
+    { id: 'asn',  nombre: 'Red (ASN) nueva', valor: S.a ? 'Sí' : 'No', r: S.a ? sin(4, 0) : null },
+    { id: 'ip',   nombre: 'IP nunca vista', valor: S.i ? 'Sí' : 'No', r: S.i ? sin(5, 0) : null },
+    { id: 'disp', nombre: 'Dispositivo nuevo', valor: S.d ? 'Sí' : 'No', r: S.d ? sin(6, 0) : null }
+  ];
+  return {
+    score: rBase.score,
+    vars: cf.map(function(x){
+      var a = x.r ? Math.max(0, rBase.score - x.r.score) : 0;
+      return { id: x.id, nombre: x.nombre, valor: x.valor, aporte: a, sin: rBase.score - a };
+    }),
+    caminoAcceso: -Math.log2(rBase.score) * c,
+    caminoUmbral: -Math.log2(rBase.umbral) * c,
+    caminoTipico: c
+  };
+}
 // Deep Learning: esta función se ejecuta DENTRO del iframe (usa sus variables DATA, thresholds, forward y error).
 function dlPuntuar(a){
   if(!DATA.weights || !DATA.frequencies || !DATA.counts || !thresholds.length) return null;
@@ -322,15 +348,23 @@ window.addEventListener('message', function(e){
 });
 
 // Veredicto de cada modelo para el acceso simulado: {nombre, ok, lvl (0/1/2), score, umbral}
+// Fila real del CSV que se está simulando (null si cambiaste algún dato a mano).
+function filaActual(){
+  var it = sel.tipo ? (sel.item || listaDe(sel.tipo)[sel.i]) : null, E = window.ENTRENADOR, f = E && E.estado && E.estado.filas;
+  if(!it || it.etiqueta || !f || S.c !== it.pais || S.a !== it.asn_nuevo || S.i !== it.ip_nueva || S.d !== it.dispositivo_nuevo || S.h !== it.hora) return null;
+  return f.find(function(r){ return r.user === it.id && r.values[0] === it.pais && Math.round(r.minute / 60 * 100) / 100 === it.hora && (it.fila == null || (r.excel || r.line + 1) === it.fila); }) || null;
+}
 function veredictos(){
   var pais = (paisNuevoForzado !== null) ? paisNuevoForzado : ((S.c === usuarioActivo.pais) ? 0 : 1);
   var t = 2 * Math.PI * S.h / 24, out = [], r;
   var L = window.APP && window.APP.ultimoLOF;
   out.push(L ? { nombre: 'LOF', ok: true, lvl: L.puntaje < L.umbral ? 0 : (L.puntaje < L.umbral * 1.6 ? 1 : 2), score: L.puntaje, umbral: L.umbral } : { nombre: 'LOF', ok: false });
-  try { r = puntuarIF([Math.sin(t), Math.cos(t), 1, pais, S.a, S.i, S.d, Math.log1p(86400)]); } catch(e){ r = null; }
-  out.push(r ? { nombre: 'Isolation Forest', ok: true, lvl: r.score < r.umbral ? 0 : ((r.score - r.umbral) / (1 - r.umbral) >= 0.5 ? 2 : 1), score: r.score, umbral: r.umbral } : { nombre: 'Isolation Forest', ok: false });
-  try { r = puntuarDL({ pais: S.c, paisNuevo: pais, dispNuevo: S.d, disp: usuarioActivo.disp, hora: S.h }); } catch(e){ r = null; }
-  out.push(r ? { nombre: 'Deep Learning', ok: true, lvl: r.score <= r.umbral ? 0 : (r.score <= r.umbral * 1.6 ? 1 : 2), score: r.score, umbral: r.umbral } : { nombre: 'Deep Learning', ok: false });
+  var baseIF = [Math.sin(t), Math.cos(t), 1, pais, S.a, S.i, S.d, Math.log1p(86400)], iso = null;
+  try { r = puntuarIF(baseIF); } catch(e){ r = null; }
+  try { iso = r ? explicarIF(pais, baseIF, r) : null; } catch(e){ iso = null; }
+  out.push(r ? { nombre: 'Isolation Forest', ok: true, lvl: r.score < r.umbral ? 0 : ((r.score - r.umbral) / (1 - r.umbral) >= 0.5 ? 2 : 1), score: r.score, umbral: r.umbral, iso: iso } : { nombre: 'Isolation Forest', ok: false });
+  try { r = puntuarDL({ fila: filaActual(), mostrar: !!sel.tipo, pais: S.c, paisNuevo: pais, dispNuevo: S.d, disp: usuarioActivo.disp, hora: S.h }); } catch(e){ r = null; }
+  out.push(r ? { nombre: 'Autoencoder', ok: true, lvl: r.score <= r.umbral ? 0 : (r.score <= r.umbral * 1.6 ? 1 : 2), score: r.score, umbral: r.umbral, razones: r.senales || null } : { nombre: 'Autoencoder', ok: false });
   return out;
 }
 
@@ -388,6 +422,7 @@ function render(){
   drawMap(lvl,col);
   marcarEscenario();
   veredictoInicio(lvl, infoDest, vs);
+  if(window.PanelModelo) PanelModelo.pintar(vs, { S: S, usuario: usuarioActivo, item: sel.item, hayDatos: !!D.desdeCSV, fh: fh, infoHome: infoHome, infoDest: infoDest, puntos: D.trainPts });
 }
 
 // El simulador reproduce fraudes REALES (D.ataques_reales) con el hogar,
@@ -425,11 +460,11 @@ Object.keys(TIPOS).forEach(function(t){
   $(T.sum).onclick = function(){ abrir(t); };
 });
 
-function simular(t, i){
+function simular(t, i, item){
   cancelSim();
-  var my = ++simId, T = TIPOS[t], l = listaDe(t), a = l.length ? l[i] : null, fin;
+  var my = ++simId, T = TIPOS[t], l = listaDe(t), a = item || (l.length ? l[i] : null), fin;
   abierto = null; ocultarListas();
-  sel = { tipo: t, i: l.length ? i : 0 }; marcarFila(); resumenListas();
+  sel = { tipo: t, i: item ? -1 : (l.length ? i : 0), item: item || null }; marcarFila(); resumenListas();
 
   if (a) {
     usuarioActivo = { id: a.id, pais: a.home, disp: a.disp, hora: a.hora_home };
@@ -451,9 +486,19 @@ function simular(t, i){
   var FIN = { fraude: 'Listo: este acceso era un fraude real. Mira qué modelos lo detectaron.',
               normal: 'Listo: este acceso era legítimo. Ningún modelo debería marcarlo.',
               viaje:  'Listo: este acceso era legítimo. Si algún modelo marca alerta, es una falsa alarma.' }[t];
+  // Al terminar de cargar los datos, el mapa anima el intento de acceso y su resultado.
+  function enMapa(){
+    if(!window.MapaSim) return;
+    var deTabla = item && item.ia != null;
+    var alerta = deTabla ? !!item.ia : veredictos().some(function(v){ return v.ok && v.lvl > 0; });
+    var d = getPaisInfo(S.c);
+    MapaSim.lanzar({ origen: pj.apply(null, d.coords), hogar: pj.apply(null, getPaisInfo(usuarioActivo.pais).coords),
+      desde: d.nombre, mismo: S.c === usuarioActivo.pais, real: t === 'fraude', alerta: alerta,
+      fuente: (item && item.fuente) || (deTabla ? 'la tabla' : 'los modelos del simulador') });
+  }
   var total = ['a','i','d','h','c'].filter(function(k){ return fin[k] !== init[k]; }).length, np = 0, paso = $('sim-paso');
-  var quien = T.nombre + ' ' + (i + 1) + (a ? ' del CSV' : ' de ejemplo') + '. ';
-  if (!total) { paso.textContent = quien + 'Todo coincide con los hábitos de su dueño. ' + FIN; return; }
+  var quien = item && item.etiqueta ? item.etiqueta + '. ' : item ? 'Fila ' + item.fila + ' de tu Excel (' + T.nombre.toLowerCase() + '). ' : T.nombre + ' ' + (i + 1) + (a ? ' del CSV' : ' de ejemplo') + '. ';
+  if (!total) { paso.textContent = quien + 'Todo coincide con los hábitos de su dueño. ' + FIN; enMapa(); return; }
   paso.textContent = quien + 'Este es el acceso habitual de su dueño; ahora ' + (t === 'fraude' ? 'el atacante cambia' : 'cambian') + ' un dato cada vez…';
   var tt = 0;
   ['a','i','d','h','c'].forEach(function(k){
@@ -466,9 +511,10 @@ function simular(t, i){
       S[k] = fin[k];
       if (k === 'h') $('hora').value = S.h;
       render();
+      if(window.MapaSim) MapaSim.paso(TXT[k]);
     }, tt);
   });
-  setTimeout(function(){ if (my === simId) paso.textContent = FIN; }, tt + 1000);
+  setTimeout(function(){ if (my === simId){ paso.textContent = FIN; enMapa(); } }, tt + 1000);
 }
 renderListas();
 
@@ -515,6 +561,8 @@ window.APP = {
   ic: ic, esc: esc, fh: fh, getPaisInfo: getPaisInfo, flagHtml: flagHtml, datos: D,
   paisConocido: function(c){ return Object.prototype.hasOwnProperty.call(PAISES_DB, c); },
   reemplazarUsuarios: reemplazarUsuarios,
+  // Puntuadores de Isolation Forest y Deep Learning para accesos escritos a mano (js/simulador_ia.js)
+  puntuarIF: puntuarIF, puntuarDL: puntuarDL,
   // Al cargar un CSV nuevo: se borra lo calculado con el anterior hasta volver a entrenar.
   vaciar: function(){
     cancelSim(); D.desdeCSV = false; setSinDatos(true);
@@ -523,7 +571,14 @@ window.APP = {
   },
   estado: function(){ return { S:S, usuario:usuarioActivo, paisNuevoForzado:paisNuevoForzado }; },
   registrar: function(id, mod){ modulos[id] = mod; render(); },
-  render: render
+  render: render,
+  // Simula un acceso cualquiera del CSV (lo usa la tabla «Datos del data set»). Devuelve false si aún no hay simulador.
+  simularAcceso: function(item){
+    if(!item || !D.desdeCSV) return false;
+    simular(item.real ? 'fraude' : (item.pais !== item.home ? 'viaje' : 'normal'), 0, item);
+    return true;
+  },
+  simuladorListo: function(){ return !!D.desdeCSV; }
 };
 
 render();

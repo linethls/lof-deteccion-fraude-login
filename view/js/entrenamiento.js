@@ -204,7 +204,7 @@ var EXTRA = ['IP Address', 'ASN', 'OS Name and Version'];
 var LIMITE = 30000;
 async function leerCSV(file){
   var reader = file.stream().pipeThrough(new TextDecoderStream()).getReader();
-  var out = [], idx = null, ext = null, extras = false, faltanExtra = [], field = '', row = [], quoted = false, afterQuote = false, delimiter = ',', header = true;
+  var out = [], idx = null, ext = null, ixCol = -1, extras = false, faltanExtra = [], field = '', row = [], quoted = false, afterQuote = false, delimiter = ',', header = true, nl = 0, filaIni = 0;
   function bool(s, linea){
     if(/^(true|1)$/i.test(s)) return 1;
     if(/^(false|0)$/i.test(s)) return 0;
@@ -215,6 +215,7 @@ async function leerCSV(file){
     if(row.some(Boolean)){
       if(!idx){
         idx = COLS.map(function(c){ return row.indexOf(c); });
+        ixCol = row.indexOf('index'); if(ixCol < 0 && row[0] === '') ixCol = 0;
         var faltan = COLS.filter(function(_, i){ return idx[i] < 0; });
         if(faltan.length) throw Error('Faltan columnas: ' + faltan.join(', '));
         ext = EXTRA.map(function(c){ return row.indexOf(c); });
@@ -226,7 +227,7 @@ async function leerCSV(file){
         if(!user || !ts || +ts[2] > 23 || +ts[3] > 59 || +(ts[4] || 0) > 59 || !Number.isFinite(Date.parse(ts[1] + 'T00:00:00Z')))
           throw Error('Revisa el usuario y la fecha del registro ' + linea + '. Formato: AAAA-MM-DD HH:MM:SS.');
         var r = { user: user, date: date.replace('T', ' '), values: rest.slice(0, 3), minute: +ts[2] * 60 + +ts[3],
-                  failed: 1 - bool(rest[3], linea), incident: bool(rest[4], linea), line: linea };
+                  failed: 1 - bool(rest[3], linea), incident: bool(rest[4], linea), line: linea, excel: filaIni + 1, indice: ixCol >= 0 ? row[ixCol] || '' : '' };
         r.ip = ext[0] >= 0 ? row[ext[0]] || '' : ''; r.asn = ext[1] >= 0 ? row[ext[1]] || '' : ''; r.os = ext[2] >= 0 ? row[ext[2]] || '' : '';
         out.push(r);
       }
@@ -241,9 +242,9 @@ async function leerCSV(file){
       for(var c = 0; c < value.length; c++){
         var ch = value[c];
         if(quoted){
-          if(ch === '"'){ quoted = false; afterQuote = true; } else field += ch;
+          if(ch === '"'){ quoted = false; afterQuote = true; } else { if(ch === '\n') nl++; field += ch; }
         } else if(ch === '"' && (afterQuote || !field)){ if(afterQuote) field += '"'; quoted = true; afterQuote = false; }
-        else if(ch === '\n'){ cerrarFila(); header = false; afterQuote = false; if(out.length === LIMITE + 1) return { filas: out, extras: extras, faltan: faltanExtra }; }
+        else if(ch === '\n'){ nl++; cerrarFila(); filaIni = nl; header = false; afterQuote = false; if(out.length === LIMITE + 1) return { filas: out, extras: extras, faltan: faltanExtra }; }
         else if(ch === delimiter || (header && ch === ';' && row.length === 0)){ delimiter = ch; row.push(field.trim()); field = ''; afterQuote = false; }
         else if(ch !== '\r'){ field += ch; afterQuote = false; }
       }
@@ -316,7 +317,7 @@ function calcularBase(filas, grupo){
 /* ---------- Estado e interfaz ---------- */
 var estado = { filas: null, nombre: '', truncado: false, extras: false, grupo: null, base: null, ocupado: false,
                dlListo: false, dlPromesa: null, dlUsado: false, sel: { lof: true, dl: true, iforest: true } };
-var NOMBRES = { lof: 'LOF', dl: 'Deep Learning', iforest: 'Isolation Forest' };
+var NOMBRES = { lof: 'LOF', dl: 'Autoencoder', iforest: 'Isolation Forest' };
 var ORDEN = ['lof', 'dl', 'iforest'];
 var E = window.ENTRENADOR = { resultados: {}, crearLOF: crearLOF, huella: huella };
 
@@ -385,7 +386,7 @@ async function alCargarArchivo(){
     // Las métricas anteriores eran de otro conjunto de prueba: los tres modelos quedan pendientes hasta entrenarlos con este CSV.
     if(A.vaciar) A.vaciar();
     M.lof = { nombre: 'LOF' };
-    M.dl = { nombre: 'Deep Learning' };
+    M.dl = { nombre: 'Autoencoder' };
     M.iforest = { nombre: 'Isolation Forest' };
     try { sessionStorage.removeItem('dl-evaluacion'); } catch(e){ console.warn(e); }
     window.COMPARACION.refrescar();
@@ -401,7 +402,7 @@ async function alCargarArchivo(){
   }catch(e){
     estado.filas = null; $('ds-file').value = ''; $('ds-resumen').hidden = true;
     mensaje(e.message, true); pintarChips(); pintarProgreso();
-  }finally{ $('ds-file').disabled = false; pintarChips(); }
+  }finally{ $('ds-file').disabled = false; pintarChips(); document.dispatchEvent(new CustomEvent('dataset:cargado')); }
 }
 /* Sin ASN/IP no hay variables para LOF/IF, pero la partición y la huella siguen siendo válidas para Deep Learning. */
 function calcularBaseMinima(){
@@ -473,7 +474,7 @@ async function entrenarLOF(){
   // Histograma de puntajes (los valores muy altos se agrupan en el último intervalo para que se vea la zona útil)
   var tope = Math.max(percentil(sTest, 99), thr * 1.6), sTestRec = Array.prototype.map.call(sTest, function(v){ return Math.min(v, tope); });
   var hist = histograma(sTestRec, b.yTest);
-  E.resultados.lof = { c: c, cu: cu, variantes: variantes, hist: hist, topeHist: tope, n: b.yTest.length, thr: thr, demo: { usuarios: demo.usuarios.length, ataques: demo.ataques.length } };
+  E.resultados.lof = { obj: lof, v6: v6, c: c, cu: cu, variantes: variantes, hist: hist, topeHist: tope, n: b.yTest.length, thr: thr, demo: { usuarios: demo.usuarios.length, ataques: demo.ataques.length } };
   M.lof = { nombre: 'LOF', tp: c.tp, fp: c.fp, fn: c.fn, tn: c.tn, hash_test: b.hash };
   if(typeof A.lofActualizar === 'function') A.lofActualizar();
   if(typeof A.reemplazarUsuarios === 'function' && demo.usuarios.length) A.reemplazarUsuarios(demo.usuarios, demo.ataques, demo.normales, demo.viajes, demo.totales);
@@ -587,7 +588,7 @@ async function entrenarIF(){
                  configuracion: cfg, umbral: cfg.umbral, n_test: b.yTest.length, ataques: ataques, hash_test: b.hash,
                  media: b.mean, escala: b.sd, normalizador: bosqueFinal.normalizador, arboles: bosqueFinal.arboles, ejemplos: ejemplos };
   var detalles = { hash_test: b.hash, configuracion: cfg, validacion: tabla, roc: cu.roc, pr: cu.pr, hist: histograma(sTest, b.yTest) };
-  E.resultados.iforest = { modelo: modelo, detalles: detalles };
+  E.resultados.iforest = { modelo: modelo, detalles: detalles, bosque: bosqueFinal };
   M.iforest = { nombre: 'Isolation Forest', tp: c.tp, fp: c.fp, fn: c.fn, tn: c.tn, hash_test: b.hash };
   if(window.IF_API) window.IF_API.cargar(modelo, detalles);
   estadoModelo('iforest', '', 'ok', null);
@@ -635,6 +636,16 @@ async function entrenarDL(epocas){
   estadoModelo('dl', '', 'ok', null);
   if(A.render) A.render();
 }
+// Pide al iframe el puntaje de Deep Learning de cada fila (null si no está entrenado con este CSV).
+var dlPend = {}, dlPid = 0;
+function dlPuntajes(){
+  return new Promise(function(res){
+    var id = ++dlPid, t = setTimeout(function(){ delete dlPend[id]; res(null); }, 30000);
+    dlPend[id] = function(m){ clearTimeout(t); delete dlPend[id]; res(m); };
+    dlEnviar({ tipo: 'dl-puntuar', id: id, hash: estado.base.hash,
+      filas: estado.filas.map(function(r){ return { user: r.user, date: r.date, values: r.values, minute: r.minute, failed: r.failed, line: r.line }; }) });
+  });
+}
 window.addEventListener('message', function(e){
   var fr = dlFrame();
   if(!fr || e.source !== fr.contentWindow) return;
@@ -653,11 +664,16 @@ window.addEventListener('message', function(e){
     case 'dl-metricas':
       if(m.version !== dlVersion || !estado.filas || m.hash_test !== estado.base.hash) return;
       estado.dlUsado = true;
-      M.dl = { nombre: 'Deep Learning', tp: m.tp, fp: m.fp, fn: m.fn, tn: m.tn, hash_test: m.hash_test };
+      M.dl = { nombre: 'Autoencoder', tp: m.tp, fp: m.fp, fn: m.fn, tn: m.tn, hash_test: m.hash_test };
       estadoModelo('dl', '', 'ok', null);
       try { sessionStorage.setItem('dl-evaluacion', JSON.stringify(M.dl)); } catch(e){ console.warn(e); }
       window.COMPARACION.refrescar(['dl']);
+      // Si cambia el modelo o su umbral fuera del botón principal, la tabla se recalcula.
+      if(!estado.ocupado) document.dispatchEvent(new CustomEvent('dataset:entrenado'));
       if(A.render) A.render();
+      break;
+    case 'dl-puntajes':
+      if(dlPend[m.id]) dlPend[m.id](m);
       break;
     case 'ir-inicio': {
       var tab = document.querySelector('.tab[data-tab="principal"]'); if(tab) tab.click();
@@ -665,12 +681,48 @@ window.addEventListener('message', function(e){
       break;
     }
     case 'dl-error':
-      if(dlEspera){ var w = dlEspera; dlEspera = null; w.rej(Error(m.texto || 'Error en Deep Learning')); }
+      if(dlEspera){ var w = dlEspera; dlEspera = null; w.rej(Error(m.texto || 'Error en el autoencoder')); }
       break;
     default:
       if(dlEspera && dlEspera.tipos.indexOf(m.tipo) >= 0){ var w2 = dlEspera; dlEspera = null; w2.res(m); }
   }
 });
+
+/* ---------- Veredicto por fila (tabla «Datos del data set») ----------
+   Puntúa TODAS las filas del CSV con los modelos ya entrenados y con sus mismos umbrales.
+   LOF solo depende de la hora y de las 4 novedades, así que se cachea por combinación. */
+E.estado = estado;
+E.puntuarFilas = async function(progreso){
+  var b = estado.base, f = estado.filas, r = E.resultados, n = f ? f.length : 0, out = { lof: null, iforest: null, dl: null, umbralLof: null, umbralIf: null, umbralDl: null, cancelado: false };
+  if(!b || !n) return out;
+  var t0 = Date.now(), i;
+  var avisar = async function(txt, v){ if(Date.now() - t0 > 40){ if(progreso) progreso(txt, v); await tick(); t0 = Date.now(); } return estado.base !== b; };
+  if(estado.dlUsado){
+    if(progreso) progreso('Autoencoder', 0);
+    var d = await dlPuntajes();
+    if(estado.base !== b){ out.cancelado = true; return out; }
+    if(d && d.scores){ out.dl = d.scores; out.umbralDl = d.umbral; }
+  }
+  if(r.lof && r.lof.obj){
+    var sl = new Float64Array(n), cache = new Map();
+    for(i = 0; i < n; i++){
+      var x = b.X[i], key = f[i].minute + ':' + x[3] + x[4] + x[5] + x[6], s = cache.get(key);
+      if(s === undefined){ s = r.lof.obj.score(r.lof.v6(b.Z[i])); cache.set(key, s); }
+      sl[i] = s;
+      if(await avisar('LOF', i / n / 2)){ out.cancelado = true; return out; }
+    }
+    out.lof = sl; out.umbralLof = r.lof.thr;
+  }
+  if(r.iforest && r.iforest.bosque){
+    var si = new Float64Array(n);
+    for(i = 0; i < n; i++){
+      si[i] = puntuarIF(r.iforest.bosque, b.Z[i]);
+      if(await avisar('Isolation Forest', 0.5 + i / n / 2)){ out.cancelado = true; return out; }
+    }
+    out.iforest = si; out.umbralIf = r.iforest.modelo.umbral;
+  }
+  return out;
+};
 
 /* ---------- Botón principal ---------- */
 async function entrenar(){
@@ -689,6 +741,7 @@ async function entrenar(){
   if(lista.indexOf('dl') >= 0) await paso('dl', function(){ return entrenarDL(Number($('ds-epocas').value)); });
   estado.ocupado = false; $('ds-file').disabled = false; pintarChips();
   if(window.COMPARACION) window.COMPARACION.refrescar(hechos);
+  if(hechos.length) document.dispatchEvent(new CustomEvent('dataset:entrenado'));
   mensaje(fallos.length ? 'Terminó con errores. ' + fallos.join(' · ') : 'Entrenamiento completo.', fallos.length > 0);
   if(hechos.length){ var t = $('comp-table'); if(t) t.closest('.card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 }

@@ -63,7 +63,6 @@ function inspectEpoch(){
   el("epochLabel").textContent=(i+1)+" de "+DATA.epochs.length;
   el("epochScore").textContent="Error de este acceso: "+fmt(error(x,out),5)+" · Promedio de entrenamiento: "+fmt(DATA.loss[i][0],5);
   el("trainingContext").textContent=el("context").textContent;
-  bars("epochBars",x,out);
   curve();
 }
 function percentile(values,p){
@@ -130,7 +129,6 @@ function showRecord(){
   el("latent").textContent="Código latente   [ "+layers[2].map(v=>fmt(v,3)).join("   ")+ " ]";
   network(layers);
   inspectModels();
-  bars("finalBars",row[6],layers[4]);
   inspectEpoch();
   const signals=row[6].map((v,j)=>({j,v,out:layers[4][j],e:(v-layers[4][j])**2})).sort((a,b)=>b.e-a.e);
   el("driver").textContent="Mayor diferencia: "+labels[signals[0].j]+".";
@@ -288,23 +286,55 @@ window.puntuarAcceso=function(a){
   const rarity=values.map((v,i)=>{const f=DATA.frequencies[i],c=Object.hasOwn(f,v)?f[v]:0;return Math.log((n+1)/(c+1))/Math.log(n+1)});
   const nov=[a.paisNuevo?1:0,a.dispNuevo?1:0,a.dispNuevo?1:0],phi=a.hora*Math.PI/12;
   const x=[...rarity,...nov,1,(1+Math.sin(phi))/2,(1+Math.cos(phi))/2,0];
-  return {score:error(x,forward(x)[4]),umbral:thresholds[0]};
+  // Si es un registro real del CSV, se usan sus mismas variables (igual puntaje que en la tabla).
+  const real=a.fila&&vectores.get(a.fila.line),v=real||x;
+  if(a.mostrar){try{mostrarDeInicio({...a,fila:real?a.fila:null,navegador:browser===nuevo?"Navegador nuevo":browser,equipo:dev},v)}catch(err){console.error(err)}}
+  const out=forward(v)[4];
+  // "senales": lo que entró y lo que la red reconstruyó, para explicar el veredicto con las reglas del autoencoder.
+  return {score:error(v,out),umbral:thresholds[0],senales:labels.map((nombre,i)=>({nombre,entrada:v[i],salida:out[i],err:(v[i]-out[i])**2}))};
 };
+// Puntúa TODAS las filas del CSV para la tabla de Inicio, con las mismas variables que usa la prueba.
+const vectores=new Map();
+let ultimoDeInicio="";
+// Muestra en esta pestaña el dato elegido en Inicio (decisión, red, neuronas y reconstrucción).
+function mostrarDeInicio(a,x){
+  const f=a.fila,clave=JSON.stringify([a.fila&&a.fila.line,x,DATA.epochs.length]);
+  if(clave===ultimoDeInicio||pendingDataset)return;
+  ultimoDeInicio=clave;
+  const layers=forward(x),score=error(x,layers[4]),hh=Math.floor(a.hora),mm=Math.round((a.hora-hh)*60);
+  const row=[f?f.line:null,f?f.date.slice(0,19):String(hh).padStart(2,"0")+":"+String(mm).padStart(2,"0"),a.pais,f?f.values[1]:a.navegador,f?f.values[2]:a.equipo,f?f.incident:0,x];
+  manualAccess={row,layers,score};el("source").value="manual";showRecord();
+  el("context").textContent="Dato elegido en Inicio  ·  "+el("context").textContent;
+}
+function puntuarTodas(raw){
+  const n=DATA.counts[1],history=new Map(),out=new Array(raw.length).fill(null);vectores.clear();
+  for(const i of raw.map((r,i)=>i).sort((a,b)=>raw[a].date.localeCompare(raw[b].date))){
+    const r=raw[i],seen=history.get(r.user),a=r.minute*Math.PI/720;
+    const x=r.values.map((v,j)=>{const f=DATA.frequencies[j],c=Object.hasOwn(f,v)?f[v]:0;return Math.log((n+1)/(c+1))/Math.log(n+1)});
+    x.push(...r.values.map((v,j)=>Number(!!seen&&!seen[j].has(v))),Number(!!seen),(1+Math.sin(a))/2,(1+Math.cos(a))/2,r.failed);
+    const past=seen||[new Set(),new Set(),new Set()];r.values.forEach((v,j)=>past[j].add(v));history.set(r.user,past);
+    out[i]=error(x,forward(x)[4]);vectores.set(r.line,x);
+  }
+  return out;
+}
 el("fit").onclick=entrenarAhora;
 el("goInicio").onclick=()=>avisar("ir-inicio");
 // Mensajes de la página principal: recibir el dataset de Inicio y entrenar a pedido.
 window.addEventListener("message",async e=>{
   if(!embedded || e.source!==parent || (parentOrigin!=="*" && e.origin!==parentOrigin))return;
   const m=e.data;if(!m||typeof m!=="object")return;
-  if(m.tipo==="dl-dataset"){
+  if(m.tipo==="dl-puntuar"){
+    const listo=!pendingDataset&&thresholds.length&&DATA.weights&&DATA.hash_test===m.hash;
+    avisar("dl-puntajes",{id:m.id,scores:listo?puntuarTodas(m.filas):null,umbral:listo?thresholds[0]:null});
+  }else if(m.tipo==="dl-dataset"){
     try{
       const data=cargarCrudo(m.filas,m.nombre,m.truncado,new Map(m.grupos));
       data.version=m.version;
-      if(m.hash && data.hash_test!==m.hash)throw Error("El conjunto de prueba de Deep Learning no coincide con el de LOF e Isolation Forest.");
+      if(m.hash && data.hash_test!==m.hash)throw Error("El conjunto de prueba del autoencoder no coincide con el de LOF e Isolation Forest.");
       avisar("dl-dataset-ok");
     }catch(err){pendingDataset=null;updateAccess();avisar("dl-error",{texto:err.message})}
   }else if(m.tipo==="dl-entrenar"){
-    if(!pendingDataset){avisar("dl-error",{texto:"Deep Learning no tiene un dataset preparado."});return}
+    if(!pendingDataset){avisar("dl-error",{texto:"El autoencoder no tiene un dataset preparado."});return}
     el("extra").value=String(m.epocas);
     if(el("extra").value!==String(m.epocas))el("extra").value="3";
     const ok=await entrenarAhora();

@@ -223,7 +223,7 @@ function render(ctx){
   if(S.d)w.push([ic('laptop'),'Es un <b>dispositivo o navegador nuevo</b>.']);
   var dh=Math.abs(S.h-u.hora); dh=Math.min(dh,24-dh);
   if(dh>6)w.push([ic('clock'),'A las <b>'+fh(S.h)+'</b> es muy distinto a su hora habitual (~'+fh(u.hora)+').']);
-  if(!w.length)w.push([ic('check'),'Todo coincide con sus hábitos: mismo país, red, IP y dispositivo, en su horario.']);
+  if(!w.length)w.push([ic('check'),lvl?'No cambió país, red, IP ni dispositivo, pero queda algo alejado de sus vecinos normales (<b>LOF = '+l.toFixed(2)+'</b>, alerta desde '+THR.toFixed(2)+'). Puede ser una falsa alarma.':'Todo coincide con sus hábitos: mismo país, red, IP y dispositivo, en su horario.']);
   else w.push([ic(lvl?'activity':'info'),'Cuantas más cosas nuevas se juntan a la vez, más lejos queda de sus vecinos normales (<b>LOF = '+l.toFixed(1)+'</b>, alerta desde '+THR.toFixed(1)+').']);
   $('why').innerHTML=w.map(function(x){return'<li><span>'+x[0]+'</span><span>'+x[1]+'</span></li>'}).join('');
 

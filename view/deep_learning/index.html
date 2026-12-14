@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Deep Learning · Autoencoder</title><link rel="stylesheet" href="estilo.css?v=7"><script defer src="experimentos.js"></script><script defer src="mapa.js"></script><script defer src="dataset.js?v=2"></script><script defer src="app.js?v=9"></script></head>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Autoencoder</title><link rel="stylesheet" href="estilo.css?v=7"><script defer src="experimentos.js"></script><script defer src="mapa.js"></script><script defer src="dataset.js?v=2"></script><script defer src="app.js?v=99"></script></head>
 <body>
 <main>
 <p class="note" id="pageText">Selecciona tu archivo de accesos para empezar.</p>
@@ -30,8 +30,8 @@
     <div id="fitReport" hidden><h3>Pérdida durante esta ejecución</h3><div class="scroll"><table><thead><tr><th>Época</th><th>Entrenamiento</th><th>Calibración</th></tr></thead><tbody id="fitLoss"></tbody></table></div></div>
   </article>
   <article class="card"><div class="step"><b>2</b> Reconstrucción por época</div>
-    <p id="trainingContext"></p><p>Elige una época para comparar el acceso original con su reconstrucción.</p>
-    <label for="epoch">Época <output id="epochLabel"></output></label><input id="epoch" type="range" min="1" max="45" value="1"><p id="epochScore" aria-live="polite"></p><div id="epochBars"></div></article>
+    <p id="trainingContext"></p><p>Elige una época para ver cuánto error tenía este acceso en ese momento del entrenamiento.</p>
+    <label for="epoch">Época <output id="epochLabel"></output></label><input id="epoch" type="range" min="1" max="45" value="1"><p id="epochScore" aria-live="polite"></p></article>
   <article class="card"><div class="step"><b>3</b> Error de reconstrucción</div><p class="eyebrow" id="totalEpochs"></p>
     <canvas id="curve" role="img" aria-label="Error de entrenamiento, calibración y del acceso seleccionado por época"></canvas><p id="lossText"></p></article>
 </section>
@@ -84,7 +84,7 @@
     <label>Neurona <output id="unitLabel"></output><input id="unit" type="range" min="1" max="8" value="1"></label>
     <div class="scroll"><table><thead><tr><th>Señal</th><th>Entrada</th><th>Peso</th><th>Producto</th></tr></thead><tbody id="products"></tbody></table></div><p id="activation"></p></article>
   <article class="card"><div class="step"><b>8</b> ¿Qué le costó reconstruir?</div>
-    <p id="context"></p><p id="leading"></p><div id="finalBars"></div>
+    <p id="context"></p><p id="leading"></p>
     <details><summary>Ver valores y errores exactos</summary><div class="scroll"><table><thead><tr><th>Señal</th><th>Entrada</th><th>Reconstrucción</th><th>Error al cuadrado</th></tr></thead><tbody id="signals"></tbody></table></div></details></article>
 </section>
 

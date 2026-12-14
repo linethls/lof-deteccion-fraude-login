@@ -3,7 +3,7 @@
 (function(){
 var MODELOS = [
   { id:'lof',     nombre:'LOF',              archivo:'lof' },
-  { id:'dl',      nombre:'Deep Learning',    archivo:'deep_learning' },
+  { id:'dl',      nombre:'Autoencoder',       archivo:'deep_learning' },
   { id:'iforest', nombre:'Isolation Forest', archivo:'isolation_forest' }
 ];
 
@@ -20,13 +20,13 @@ function cargarJS(src){
 
 MODELOS.forEach(function(m){
   var panel = document.getElementById('tab-' + m.id);
-  var version = m.id === 'dl' ? '?v=8' : '?v=13';
+  var version = m.id === 'dl' ? '?v=12' : '?v=13';
   fetch('html/' + m.archivo + '.html' + version)
     .then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
     .then(function(html){
       panel.innerHTML = html;
       cargarCSS('css/' + m.archivo + '.css' + version);
-      cargarJS('js/' + m.archivo + '.js' + version);
+      cargarJS('js/' + m.archivo + '.js' + (m.id === 'dl' ? '?v=9' : m.id === 'lof' ? '?v=14' : version));
     })
     .catch(function(e){
       panel.innerHTML = '<div class="card vacio"><h2>No se pudo cargar ' + m.nombre + '</h2>' +
