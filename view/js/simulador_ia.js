@@ -194,7 +194,9 @@ function fotoPerfil(i){ return 'img/perfiles/p' + ('0' + (i + 1)).slice(-2) + '.
 function perfil_html(x, q){
   var P = A.getPaisInfo, c = x.c, r = x.r, h = c.p.n > 0, pi = P(r.pais);
   var lvl = x.res.alertas, tag = x.res.titulo;
-  var foto = fotoPerfil(idxPerfil(r.user));
+  // Con 2 o 3 alertas se muestra otra persona: quien entra podría no ser el dueño de la cuenta.
+  var dueno = idxPerfil(r.user), intruso = lvl >= 2;
+  var foto = fotoPerfil(intruso ? (dueno === 12 ? 5 : 12) : dueno);
   var ins = function(mal, bien, nuevo){
     if(!h && !(c.p.referencia && mal)) return '';
     var texto = c.p.referencia ? 'Cambio respecto al login 1' : (mal ? nuevo : bien);
@@ -202,7 +204,8 @@ function perfil_html(x, q){
   };
   var fila = function(t, v, b){ return '<div><dt>' + t + '</dt><dd>' + v + (b || '') + '</dd></div>'; };
   var disp = [r.dev, r.os, r.nav].filter(Boolean).map(esc).join(' · ');
-  return '<div class="sia-prof s' + lvl + '"><div class="sia-av"><img src="' + foto + '" alt="Cuenta simulada"></div>' +
+  return '<div class="sia-prof s' + lvl + '"><div class="sia-av' + (intruso ? ' dif' : '') + '"><img src="' + foto + '" alt="' + (intruso ? 'Posible intruso' : 'Dueño de la cuenta') + '"></div>' +
+    '<small class="sia-quien">' + (intruso ? 'Posible intruso' : 'Dueño de la cuenta') + '</small>' +
     '<b class="sia-pn">Login ' + x.k + '</b>' +
     '<span class="sia-ps">' + (r.user ? 'Cuenta …' + esc(String(r.user).slice(-6)) : 'Manual') + ' · ' + esc(r.fecha.replace('T', ' ')) + '</span>' +
     '<span class="sia-tag">' + tag + '</span>' +

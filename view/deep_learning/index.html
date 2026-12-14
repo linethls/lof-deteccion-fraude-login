@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Autoencoder</title><link rel="stylesheet" href="estilo.css?v=7"><script defer src="experimentos.js"></script><script defer src="mapa.js"></script><script defer src="dataset.js?v=2"></script><script defer src="app.js?v=99"></script></head>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Autoencoder</title><link rel="stylesheet" href="estilo.css?v=8"><script defer src="experimentos.js"></script><script defer src="mapa.js"></script><script defer src="dataset.js?v=2"></script><script defer src="app.js?v=100"></script></head>
 <body>
 <main>
 <p class="note" id="pageText">Selecciona tu archivo de accesos para empezar.</p>
@@ -79,6 +79,7 @@
   <article class="card dark"><div class="step"><b>6</b> Cómo viaja este acceso por la red</div>
     <p class="networkHelp">Diez señales entran por la izquierda. Las tres neuronas centrales las resumen y el lado derecho intenta reconstruirlas.</p>
     <canvas id="network" role="img" aria-label="Red neuronal de cinco capas con diez entradas, ocho neuronas, tres valores latentes, ocho neuronas y diez salidas"></canvas>
+    <div class="netBar"><button type="button" id="netPlay">Pausar animación</button><b id="netPhase"></b></div>
     <div class="stages"><span>Entrada</span><span>Codificación</span><span>Latente</span><span>Decodificación</span><span>Salida</span></div><p id="latent"></p></article>
   <article class="card"><div class="step"><b>7</b> Examinar una neurona del codificador</div>
     <label>Neurona <output id="unitLabel"></output><input id="unit" type="range" min="1" max="8" value="1"></label>

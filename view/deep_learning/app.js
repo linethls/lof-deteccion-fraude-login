@@ -98,19 +98,72 @@ function canvas(id){
   const ctx=c.getContext("2d");ctx.scale(d,d);
   return {ctx,w,h};
 }
+// Animación: la señal recorre la red capa por capa (codifica, resume y decodifica).
+const net={layers:null,t0:0,pausedAt:null,running:false};
+const STEP=1100,HOLD=1400,CYCLE=4*STEP+2*HOLD; // ms
+const PHASES=["Codificando: 10 señales → 8 neuronas","Codificando: 8 neuronas → 3 valores","Código latente: el acceso resumido en 3 números",
+  "Decodificando: 3 valores → 8 neuronas","Decodificando: 8 neuronas → 10 señales","Reconstrucción: el anillo rojo marca lo que más falló"];
+const stillNet=matchMedia("(prefers-reduced-motion: reduce)");
 function network(layers){
-  const frame=canvas("network");if(!frame)return;
-  const {ctx,w,h}=frame;
-  const points=layers.map((layer,i)=>layer.map((v,j)=>[12+i*(w-24)/4,h/2+(j-(layer.length-1)/2)*(h-34)/10]));
-  points.slice(0,-1).forEach((layer,i)=>layer.forEach(([x,y],j)=>points[i+1].forEach(([xx,yy],k)=>{
-    ctx.strokeStyle="rgba(155,234,193,"+Math.min(.36,.04+Math.abs(DATA.weights[i][j][k])*.08)+")";
-    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(xx,yy);ctx.stroke();
-  })));
+  if(net.layers!==layers){net.layers=layers;net.t0=performance.now();if(net.pausedAt!==null)net.pausedAt=net.t0+CYCLE-1}
+  if(stillNet.matches&&net.pausedAt===null){net.pausedAt=net.t0+CYCLE-1;el("netPlay").textContent="Reproducir animación"}
+  drawNetwork(net.pausedAt??performance.now());
+  if(!net.running){net.running=true;requestAnimationFrame(tickNetwork)}
+}
+function tickNetwork(now){
+  if(net.pausedAt===null)drawNetwork(now);
+  requestAnimationFrame(tickNetwork);
+}
+function drawNetwork(now){
+  const c=el("network"),w=c.clientWidth,h=c.clientHeight,layers=net.layers;
+  if(!w||!h||!layers)return;
+  const d=window.devicePixelRatio||1;
+  if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
+  const ctx=c.getContext("2d");ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
+  // Línea de tiempo: dos pasos de codificación, pausa, dos de decodificación, pausa.
+  const t=Math.max(0,now-net.t0)%CYCLE;
+  let edge=-1,p=0,reached,phase;
+  if(t<2*STEP){edge=Math.floor(t/STEP);p=(t%STEP)/STEP;reached=edge;phase=edge}
+  else if(t<2*STEP+HOLD){reached=2;phase=2}
+  else if(t<4*STEP+HOLD){const u=t-2*STEP-HOLD;edge=2+Math.floor(u/STEP);p=(u%STEP)/STEP;reached=edge;phase=edge+1}
+  else{reached=4;phase=5}
+  if(el("netPhase").textContent!==PHASES[phase])el("netPhase").textContent=PHASES[phase];
+  const points=layers.map((layer,i)=>layer.map((v,j)=>[14+i*(w-28)/4,h/2+(j-(layer.length-1)/2)*(h-34)/10]));
+  points.slice(0,-1).forEach((layer,i)=>{
+    // Cuánto aporta cada conexión para este acceso: activación × peso.
+    const flow=layer.map((_,j)=>points[i+1].map((_,k)=>Math.abs(layers[i][j]*DATA.weights[i][j][k])));
+    const max=Math.max(...flow.flat())||1;
+    layer.forEach(([x,y],j)=>points[i+1].forEach(([xx,yy],k)=>{
+      const s=flow[j][k]/max;
+      ctx.strokeStyle="rgba(155,234,193,"+(.05+(i<reached?.22*s:0))+")";ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(xx,yy);ctx.stroke();
+      if(i!==edge||s<.05)return;
+      const color=layers[i][j]*DATA.weights[i][j][k]<0?"228,172,129":"130,232,188";
+      const at=q=>[x+(xx-x)*q,y+(yy-y)*q],[ax,ay]=at(Math.max(0,p-.18)),[bx,by]=at(p);
+      ctx.strokeStyle="rgba("+color+","+(.2+.8*s)+")";ctx.lineWidth=1+1.5*s;
+      ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();
+      ctx.fillStyle="rgb("+color+")";ctx.beginPath();ctx.arc(bx,by,1+1.6*s,0,2*Math.PI);ctx.fill();
+    }));
+  });
+  const beat=(Math.sin(now/260)+1)/2;
   points.forEach((layer,i)=>layer.forEach(([x,y],j)=>{
-    ctx.beginPath();ctx.arc(x,y,i===2?7:4.2,0,2*Math.PI);
-    ctx.fillStyle=layers[i][j]<0?"#e4ac81":"#82e8bc";ctx.globalAlpha=.4+.6*Math.min(1,Math.abs(layers[i][j]));ctx.fill();ctx.globalAlpha=1;
+    const v=layers[i][j],on=i<=reached,r=(i===2?8:4.5)+(on&&i===reached?1.8*beat:0);
+    ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);
+    ctx.fillStyle=on?(v<0?"#e4ac81":"#82e8bc"):"#2b3b55";
+    ctx.globalAlpha=on?.4+.6*Math.min(1,Math.abs(v)):1;
+    ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=on?(i===2?18:8)*Math.min(1,Math.abs(v)):0;
+    ctx.fill();ctx.globalAlpha=1;ctx.shadowBlur=0;
+    if(i===4&&reached===4){
+      const e=Math.min(1,(layers[0][j]-v)**2*4);
+      if(e>.08){ctx.strokeStyle="rgba(248,113,113,"+(.35+.65*e)+")";ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r+3+beat,0,2*Math.PI);ctx.stroke()}
+    }
   }));
 }
+el("netPlay").onclick=()=>{
+  const now=performance.now();
+  if(net.pausedAt===null){net.pausedAt=now;el("netPlay").textContent="Reproducir animación"}
+  else{net.t0=now;net.pausedAt=null;el("netPlay").textContent="Pausar animación"}
+};
 function showRecord(){
   current=Number(el("record").value);
   const chosen=el("source").value==="manual"?manualAccess:candidates[current];

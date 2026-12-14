@@ -116,3 +116,5 @@ figure svg .grid{stroke:var(--bd)}figure svg .h0{fill:var(--pri)}figure svg .h1{
 
 @media(max-width:860px){.overview{grid-template-columns:1fr}}
 @media(max-width:800px){.resultPair{grid-template-columns:1fr}.pair{grid-template-columns:1fr}.stages{font-size:11px}}
+.netBar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 8px;font-size:13px;color:#9beac1}
+.card.dark .netBar button{background:transparent;color:#e8edf5}

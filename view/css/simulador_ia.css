@@ -80,3 +80,4 @@
 .sia-av{position:relative}
 .sia-av img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
 .sia-av.dif::after{content:"!";position:absolute;right:-4px;bottom:-2px;width:26px;height:26px;border-radius:50%;background:var(--bad);color:#fff;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;border:3px solid var(--card)}
+.sia-quien{margin-top:10px;font-size:12px;font-weight:700;color:var(--rc)}
