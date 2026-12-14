@@ -9,8 +9,7 @@ var A = window.APP, E = window.ENTRENADOR;
 if(!A || !E || !$('sia-abrir') || !$('sia')) return;
 var esc = A.esc;
 var n3 = function(v){ return Number(v).toFixed(3).replace('.', ','); };
-var NIV = ['Normal', 'Sospechoso', 'Muy sospechoso'];
-var EXTRA = ['BO','US','NO','DE','RU','BR','GB','FR','CA','IN','UA','PL','NL','RO','CH','TH','DK'];
+var EXTRA = Object.keys(window.COORDS_PAISES);
 var SOSP = ['RU','NO','US','BR','IN','DE','TH'];
 var SEN = [{ k: 'pais', n: 'País' }, { k: 'ip', n: 'IP' }, { k: 'disp', n: 'Dispositivo' }, { k: 'asn', n: 'Red (ASN)' }, { k: 'hora', n: 'Hora' }, { k: 'fallo', n: 'Login fallido' }];
 var construido = null, ref = null, porUser = null, glob = null;
@@ -39,7 +38,7 @@ function topDe(rows, fn){
 }
 function perfil(user){
   indice();
-  var h = porUser.get(user) || [], p = { n: h.length, pais: new Set(), asn: new Set(), ip: new Set(), disp: new Set(), ultimo: '' }, sx = 0, sy = 0;
+  var h = user ? porUser.get(user) || [] : [], p = { n: h.length, pais: new Set(), asn: new Set(), ip: new Set(), disp: new Set(), ultimo: '' }, sx = 0, sy = 0;
   h.forEach(function(r){
     p.pais.add(r.values[0]); p.asn.add(r.asn); p.ip.add(r.ip); p.disp.add(clave(r.values[2], r.os, r.values[1]));
     if(r.date > p.ultimo) p.ultimo = r.date;
@@ -92,19 +91,28 @@ function sospechoso(user){
 function contexto(r, prev){
   var p = perfil(r.user), m = /^(\d{4}-\d{2}-\d{2})[T ](\d\d):(\d\d)/.exec(r.fecha);
   if(!m) return { error: 'Escribe una fecha y hora válidas.' };
-  if(!r.user) return { error: 'Escribe el usuario (ID de la cuenta).' };
+  // Sin historial, el primer acceso es la única referencia para el segundo.
+  if(!p.n && prev){
+    p.referencia = true;
+    p.top = prev;
+    p.hora = Number(prev.fecha.slice(11, 13)) + Number(prev.fecha.slice(14, 16)) / 60;
+    p.pais.add(prev.pais);
+    if(prev.ip) p.ip.add(prev.ip);
+    if(prev.asn) p.asn.add(prev.asn);
+    p.disp.add(clave(prev.dev, prev.os, prev.nav));
+  }
   if(!r.pais) return { error: 'Elige el país de conexión.' };
   var h = +m[2] + +m[3] / 60, b = E.estado.base;
-  var nuevo = function(set, v){ return p.n && v && !set.has(v) ? 1 : 0; };
+  var nuevo = function(set, v){ return (p.n || (p.referencia && set.size)) && v && !set.has(v) ? 1 : 0; };
   var nov = [nuevo(p.pais, r.pais), nuevo(p.asn, r.asn), nuevo(p.ip, r.ip), nuevo(p.disp, r.dev || r.os || r.nav ? clave(r.dev, r.os, r.nav) : '')];
   var seg = b.mean[7];
-  var ant = prev ? prev.slice(0, 16) + ':00' : (p.ultimo ? p.ultimo.replace(' ', 'T').slice(0, 19) : '');
+  var ant = prev ? prev.fecha.slice(0, 16) + ':00' : (p.ultimo ? p.ultimo.replace(' ', 'T').slice(0, 19) : '');
   if(ant){
     var d = (Date.parse(m[1] + 'T' + m[2] + ':' + m[3] + ':00Z') - Date.parse(ant + 'Z')) / 1000;
-    if(d > 0) seg = Math.log1p(d);
+    if(d > 0 || (p.referencia && d === 0)) seg = Math.log1p(d);
   }
   var dh = Math.abs(h - p.hora); dh = Math.min(dh, 24 - dh);
-  return { p: p, h: h, ok: r.ok, nov: nov, seg: seg, pais: r.pais, disp: r.dev + ' (' + r.nav + ')', inusual: p.n && dh > 6 ? 1 : 0 };
+  return { p: p, h: h, ok: r.ok, nov: nov, seg: seg, pais: r.pais, disp: r.dev + ' (' + r.nav + ')', inusual: (p.n || p.referencia) && dh > 6 ? 1 : 0 };
 }
 function modelos(c){
   var b = E.estado.base, R = E.resultados, t = 2 * Math.PI * c.h / 24, out = [], s, u, r;
@@ -116,8 +124,7 @@ function modelos(c){
   out.push(r ? { id: 'if', nombre: 'Isolation Forest', ok: true, score: r.score, umbral: r.umbral, lvl: r.score < r.umbral ? 0 : ((r.score - r.umbral) / (1 - r.umbral) >= 0.5 ? 2 : 1) } : { id: 'if', nombre: 'Isolation Forest', ok: false });
   r = null; try { r = A.puntuarDL({ fila: null, mostrar: false, pais: c.pais, paisNuevo: c.nov[0], dispNuevo: c.nov[3], disp: c.disp, hora: c.h }); } catch(e){}
   out.push(r ? { id: 'dl', nombre: 'Autoencoder', ok: true, score: r.score, umbral: r.umbral, lvl: r.score <= r.umbral ? 0 : (r.score <= r.umbral * 1.6 ? 1 : 2) } : { id: 'dl', nombre: 'Autoencoder', ok: false });
-  var act = out.filter(function(m){ return m.ok; });
-  return { mods: out, n: act.length, alertas: act.filter(function(m){ return m.lvl > 0; }).length, lvl: Math.max.apply(null, [0].concat(act.map(function(m){ return m.lvl; }))) };
+  return Object.assign({ mods: out }, A.riesgo(out));
 }
 
 /* ---------- «¿Y si…?»: qué cambiaría el resultado ---------- */
@@ -186,16 +193,18 @@ function idxPerfil(user){ var h = 0, t = String(user); for(var i = 0; i < t.leng
 function fotoPerfil(i){ return 'img/perfiles/p' + ('0' + (i + 1)).slice(-2) + '.png'; }
 function perfil_html(x, q){
   var P = A.getPaisInfo, c = x.c, r = x.r, h = c.p.n > 0, pi = P(r.pais);
-  var alerta = alertaDe(x, q), lvl = alerta ? Math.max(1, x.res.lvl, x.k === 2 && q.imposible ? 2 : 0) : 0;
-  var tag = ['Acceso normal', 'Sospechoso', 'Muy sospechoso'][lvl];
-  // Mismo perfil si no hay fraude; si lo hay, el login 2 se muestra como otra persona
-  var dueno = idxPerfil(r.user), otra = x.k === 2 && q.fraude, foto = fotoPerfil(otra ? (dueno + 7) % N_PERFILES : dueno);
-  var ins = function(mal, bien, nuevo){ return h ? '<span class="sia-b ' + (mal ? 'bad' : 'ok') + '">' + (mal ? nuevo : bien) + '</span>' : ''; };
+  var lvl = x.res.alertas, tag = x.res.titulo;
+  var foto = fotoPerfil(idxPerfil(r.user));
+  var ins = function(mal, bien, nuevo){
+    if(!h && !(c.p.referencia && mal)) return '';
+    var texto = c.p.referencia ? 'Cambio respecto al login 1' : (mal ? nuevo : bien);
+    return '<span class="sia-b ' + (mal ? 'bad' : 'ok') + '">' + texto + '</span>';
+  };
   var fila = function(t, v, b){ return '<div><dt>' + t + '</dt><dd>' + v + (b || '') + '</dd></div>'; };
   var disp = [r.dev, r.os, r.nav].filter(Boolean).map(esc).join(' · ');
-  return '<div class="sia-prof s' + lvl + '"><div class="sia-av' + (otra ? ' dif' : '') + '"><img src="' + foto + '" alt="' + (otra ? 'Otra persona' : 'Titular de la cuenta') + '"></div>' +
+  return '<div class="sia-prof s' + lvl + '"><div class="sia-av"><img src="' + foto + '" alt="Cuenta simulada"></div>' +
     '<b class="sia-pn">Login ' + x.k + '</b>' +
-    '<span class="sia-ps">Cuenta …' + esc(String(r.user).slice(-6)) + ' · ' + esc(r.fecha.replace('T', ' ')) + '</span>' +
+    '<span class="sia-ps">' + (r.user ? 'Cuenta …' + esc(String(r.user).slice(-6)) : 'Manual') + ' · ' + esc(r.fecha.replace('T', ' ')) + '</span>' +
     '<span class="sia-tag">' + tag + '</span>' +
     '<dl class="sia-pd">' +
       fila('País', A.flagHtml(r.pais, 18) + esc(pi.nombre), ins(c.nov[0], 'Habitual', 'Nuevo')) +
@@ -236,7 +245,8 @@ function pareja(a, b){
   var dist = mismo || !conocido ? 0 : km(ca, cb), h = gap / 3600;
   var vel = dist ? (h > 0 ? dist / h : Infinity) : 0;
   var imposible = !mismo && (conocido ? (dist > 300 && vel > 900) : gap < 6 * 3600);
-  var otroDisp = clave(a.r.dev, a.r.os, a.r.nav) !== clave(b.r.dev, b.r.os, b.r.nav), otraIp = a.r.ip !== b.r.ip;
+  var otroDisp = clave(a.r.dev, a.r.os, a.r.nav) !== clave(b.r.dev, b.r.os, b.r.nav);
+  var otraIp = a.r.ip !== b.r.ip && !!(a.c.p.n || (a.r.ip && b.r.ip));
   return { gap: gap, mismo: mismo, dist: dist, vel: vel, imposible: imposible, otroDisp: otroDisp, otraIp: otraIp,
            simult: !imposible && gap < 600 && otroDisp && otraIp, minSeg: dist / 900 * 3600 };
 }
@@ -252,37 +262,37 @@ function chipsPar(a, b, q){
 
 /* ---------- Veredicto único ---------- */
 function veredicto(a, b, q){
-  var P = A.getPaisInfo, mods = a.res.alertas + b.res.alertas;
-  var fraude = mods > 0 || q.imposible || q.simult;
-  var lvl = fraude ? Math.max(1, a.res.lvl, b.res.lvl, q.imposible ? 2 : 0) : 0;
+  var P = A.getPaisInfo, r = q.decisivo.res, lvl = r.alertas;
   var motivos = [];
   if(q.imposible) motivos.push('Entre el login 1 (' + P(a.r.pais).nombre + ') y el login 2 (' + P(b.r.pais).nombre + ') pasan solo ' + fmt(q.gap) + (q.dist ? ': recorrer ' + Math.round(q.dist).toLocaleString('es') + ' km a ' + fvel(q.vel) + ' no lo hace ninguna persona, así que es viaje imposible (o dos personas con la misma cuenta).' : ', demasiado poco para cambiar de país.'));
   if(q.simult) motivos.push('Los dos logins ocurren con ' + fmt(q.gap) + ' de diferencia desde dispositivos e IP distintos: parecen dos personas usando la cuenta a la vez.');
   [a, b].forEach(function(x){
     if(!x.res.alertas) return;
     var al = x.res.mods.filter(function(m){ return m.ok && m.lvl > 0; }).map(function(m){ return m.nombre; });
+    if(!x.c.p.n){
+      motivos.push('Login ' + x.k + ': alerta de ' + al.join(', ') + (x.act.length ? '. Señales: ' + x.act.join(', ') : '') + '.');
+      return;
+    }
     motivos.push('En el login ' + x.k + ', ' + al.join(', ') + (al.length === 1 ? ' lo ve' : ' lo ven') + ' raro' + (x.act.length ? ' (' + x.act.join(', ') + ' no coincide' + (x.act.length === 1 ? '' : 'n') + ' con los hábitos de la cuenta)' : ' por la combinación de variables') + '.');
   });
-  var porque = fraude
-    ? 'Esta pareja de accesos se marca como fraude. ' + motivos.join(' ')
-    : 'Se deja pasar: los dos logins coinciden con los hábitos de la cuenta' + (a.act.length || b.act.length ? ' (los cambios que hay no bastan para superar ningún umbral)' : '') + ' y entre ellos pasan ' + fmt(q.gap) + (q.mismo ? ' desde el mismo país: es lo normal en una persona que vuelve a entrar.' : ' con tiempo suficiente para viajar.');
-  var sub = fraude ? (mods ? 'Alertas de modelos: login 1 → ' + a.res.alertas + ' de ' + a.res.n + ', login 2 → ' + b.res.alertas + ' de ' + b.res.n + (q.imposible || q.simult ? ' · más la regla de pareja' : '') : 'Los modelos no alertan, pero la pareja de accesos es imposible')
-                  : 'Ningún modelo alerta en ninguno de los dos logins';
-  return '<div class="sia-vd v' + lvl + '">' + A.ic(['shield-ok', 'warn', 'shield-bad'][lvl]) + '<div><small>' + esc(sub) + '</small><b>' + (fraude ? 'Fraude · ' + NIV[lvl].toLowerCase() : 'No es fraude') + '</b></div></div>' +
+  var porque = (a.c.p.n ? '' : 'Sin historial, se usa el login 1 como referencia para el login 2. ') +
+    (motivos.join(' ') || 'Ningún modelo ni regla de comparación generó alertas.') + ' ' + r.accion;
+  var sub = 'Login 1 · ' + a.res.alertas + ' de ' + a.res.n + '  |  Login 2 · ' + b.res.alertas + ' de ' + b.res.n;
+  if(q.regla) sub += ' · Aviso adicional: ' + q.regla;
+  return '<div class="sia-vd v' + lvl + '">' + A.ic(r.icono) + '<div><small>' + esc(sub) + '</small><b>' + esc(r.titulo) + '</b></div></div>' +
     '<ul class="sia-chips">' + chipsPar(a, b, q) + '</ul>' +
     '<h4>Por qué</h4><p>' + esc(porque) + '</p>' +
     '';
 }
 
 /* ---------- Conexión con el mapa y las pestañas de los modelos ---------- */
-var ult = null;
-function alertaDe(x, q){ return x.res.alertas > 0 || (x.k === 2 && (q.imposible || q.simult)); }
+var ult = null, pendiente, actualizarAlEditar = false;
 function itemPara(x, q){
-  var p = x.c.p, t = p.top, alerta = alertaDe(x, q), sc = {};
+  var p = x.c.p, t = p.top, sc = {};
   x.res.mods.forEach(function(m){ if(m.ok && m.id === 'dl') sc['Autoencoder'] = m.score; if(m.ok && m.id === 'if') sc['Isolation Forest'] = m.score; });
-  return { fila: null, etiqueta: 'login ' + x.k + ' de la cuenta …' + String(x.r.user).slice(-5), id: x.r.user, home: t.pais || x.r.pais, pais: x.r.pais,
-           real: alerta, ia: alerta, fuente: 'el simulador', disp: (t.dev || x.r.dev) + ' (' + String(t.nav || x.r.nav).slice(0, 15) + ')',
-           hora: Math.round(x.c.h * 100) / 100, hora_home: Math.round(p.hora * 100) / 100,
+  return { fila: null, manual: !p.n, etiqueta: 'Login ' + x.k + (x.r.user ? ' de la cuenta …' + String(x.r.user).slice(-5) : ' manual'), id: x.r.user || 'Manual', home: t.pais || x.r.pais, pais: x.r.pais,
+           modelos: x.res.mods, regla: q.regla, disp: (t.dev || x.r.dev) + ' (' + String(t.nav || x.r.nav).slice(0, 15) + ')',
+           hora: Math.round(x.c.h * 100) / 100, hora_home: Math.round((p.n || p.referencia ? p.hora : x.c.h) * 100) / 100,
            pais_nuevo: x.c.nov[0], asn_nuevo: x.c.nov[1], ip_nueva: x.c.nov[2], dispositivo_nuevo: x.c.nov[3], sc: sc };
 }
 function conectar(x, q, ir){
@@ -344,7 +354,7 @@ function elegirUsuario(){
   porUser.forEach(function(h, k){ if(!mejor || (n < 5 && h.length > n)){ mejor = k; n = h.length; } });
   return mejor;
 }
-function limpiar(){ ult = null; ['sia-veredicto', 'sia-res-1', 'sia-res-2'].forEach(function(i){ var b = $(i); if(b) b.innerHTML = ''; }); }
+function limpiar(){ clearTimeout(pendiente); actualizarAlEditar = false; ult = null; ['sia-veredicto', 'sia-res-1', 'sia-res-2'].forEach(function(i){ var b = $(i); if(b) b.innerHTML = ''; }); }
 
 /* ---------- Ejemplos (un solo botón que va rotando) ---------- */
 function sumarMin(f, min){ return new Date(ms(f) + min * 60000).toISOString().slice(0, 16); }
@@ -368,27 +378,38 @@ function iniciar(){
   var us = Array.from(porUser.keys()).slice(0, 3000).map(function(x){ return '<option value="' + esc(x) + '">'; }).join('');
   panel.innerHTML =
     '<datalist id="sia-users">' + us + '</datalist>' +
-    '<div class="sia-top"><div class="sia-f sia-fu"><label class="l" for="sia-user">Usuario (misma cuenta en los dos logins)</label><input class="sia-in" id="sia-user" type="text" autocomplete="off" spellcheck="false" list="sia-users" placeholder="ID de la cuenta"></div>' +
+    '<div class="sia-top"><div class="sia-f sia-fu"><label class="l" for="sia-user">Usuario (ID opcional)</label><input class="sia-in" id="sia-user" type="text" autocomplete="off" spellcheck="false" list="sia-users" placeholder="Sin ID, se compara el login 2 con el 1"></div>' +
     '<button type="button" class="sia-mini" id="sia-rellenar">Rellenar ejemplo</button></div>' +
     '<div class="sia-regs">' + formulario(1) + formulario(2) + '</div>' +
     '<div class="sia-acc"><button type="button" class="ds-btn" id="sia-go">Simular</button></div>' +
     '<div class="sia-res sia-full" id="sia-veredicto" aria-live="polite"></div>' +
     '<div class="sia-regs"><div class="sia-res" id="sia-res-1"></div><div class="sia-res" id="sia-res-2"></div></div>' +
     '';
-  escIdx = 0; rellenar();
+  escIdx = 0;
+  var ahora = new Date();
+  var fecha = new Date(ahora.getTime() - ahora.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  $('sia-1-fecha').value = sumarMin(fecha, -180);
+  $('sia-2-fecha').value = fecha;
+  $('sia-1-pais').value = $('sia-2-pais').value = 'BO';
 }
 function simular(){
+  actualizarAlEditar = true;
+  clearTimeout(pendiente);
   if(!listo()) return iniciar();
   var v = $('sia-veredicto'), r1 = $('sia-res-1'), r2 = $('sia-res-2'), f1 = $('sia-1-fecha').value, f2 = $('sia-2-fecha').value;
-  var err = function(t){ v.innerHTML = '<p class="sia-err">' + esc(t) + '</p>'; r1.innerHTML = ''; r2.innerHTML = ''; };
+  var err = function(t){ ult = null; v.innerHTML = '<p class="sia-err">' + esc(t) + '</p>'; r1.innerHTML = ''; r2.innerHTML = ''; };
   var a = evaluar(1); if(a.error) return err(a.error);
-  var b = evaluar(2, ms(f2) > ms(f1) ? f1 : null); if(b.error) return err(b.error);
+  if(!f2) return err('Login 2: escribe una fecha y hora válidas.');
+  if(!a.c.p.n && ms(f2) < ms(f1)) return err('El login 2 debe ser igual o posterior al login 1.');
+  var b = evaluar(2, !a.c.p.n || ms(f2) > ms(f1) ? a.r : null); if(b.error) return err(b.error);
   var q = pareja(a, b);
-  q.fraude = a.res.alertas + b.res.alertas > 0 || q.imposible || q.simult;
+  q.regla = q.imposible ? 'Viaje imposible' : q.simult ? 'Accesos simultáneos' : '';
+  // No sumar votos de dos accesos distintos. En empate se muestra el más reciente.
+  q.decisivo = b.res.alertas >= a.res.alertas ? b : a;
+  q.decisivo.res = Object.assign(q.decisivo.res, A.riesgo(q.decisivo.res.mods, q.regla));
   v.innerHTML = veredicto(a, b, q); r1.innerHTML = detalle(a, q); r2.innerHTML = detalle(b, q);
   ult = { a: a, b: b, q: q };
-  // El mapa y las pestañas de los modelos muestran el login decisivo (el 2 si la pareja es imposible; si no, el que más alertas tiene)
-  conectar(q.imposible || q.simult || b.res.alertas >= a.res.alertas ? b : a, q, false);
+  conectar(q.decisivo, q, false);
 }
 
 /* ---------- Eventos ---------- */
@@ -403,11 +424,17 @@ panel.addEventListener('click', function(e){
   if(t.id === 'sia-go') return simular();
   if(t.id === 'sia-rellenar') return rellenar();
   if(t.dataset.ver){ if(ult) conectar(t.dataset.ver === '1' ? ult.a : ult.b, ult.q, true); return; }
-  var g = t.closest('.seg[data-v]'); if(g){ marcarOk(g.id.split('-')[1], t.dataset.v === '1'); limpiar(); }
+  var g = t.closest('.seg[data-v]'); if(g){ marcarOk(g.id.split('-')[1], t.dataset.v === '1'); actualizar(); }
 });
+function actualizar(){
+  clearTimeout(pendiente);
+  if(actualizarAlEditar) pendiente = setTimeout(simular, 250);
+  else limpiar();
+}
+panel.addEventListener('input', actualizar);
 panel.addEventListener('change', function(e){
   if(e.target.id === 'sia-user') listas();
-  limpiar();
+  actualizar();
 });
 ['dataset:cargado', 'dataset:entrenado'].forEach(function(ev){ document.addEventListener(ev, function(){ construido = null; if(!panel.hidden) iniciar(); }); });
 })();

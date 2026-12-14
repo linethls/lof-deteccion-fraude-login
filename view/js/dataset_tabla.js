@@ -64,7 +64,7 @@ function construir(){
               nov: { pais: x[3], asn: x[4], ip: x[5], disp: x[6], hora: inusual },
               ia: null, lof: false, iff: false, tipo: '', chips: [], sim: null };
     var home = hogar(r.user), p0 = primero.get(r.user);
-    if(home && p0 && A.paisConocido(home) && A.paisConocido(code))
+    if(home && p0 && A.paisEnMapa(home) && A.paisEnMapa(code))
       o.sim = { fila: o.n, id: r.user, home: home, pais: code, real: !!r.incident, disp: p0.values[2] + ' (' + p0.values[1].slice(0, 15) + ')',
                 hora: r2(r.minute / 60), hora_home: r2(p0.minute / 60), pais_nuevo: x[3], asn_nuevo: x[4], ip_nueva: x[5], dispositivo_nuevo: x[6] };
     o.base = plegar([o.n, o.ix, o.user, o.date, code, nombre, o.nav, o.disp, o.os, o.ip, o.asn, o.ok ? 'login exitoso' : 'login fallido',

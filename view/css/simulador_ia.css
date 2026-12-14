@@ -29,7 +29,8 @@
 .sia-vd b{font-size:16px}
 .sia-vd.v0{background:rgba(52,211,153,.13);color:var(--ok);box-shadow:inset 0 0 0 1px rgba(52,211,153,.4)}
 .sia-vd.v1{background:rgba(251,191,36,.13);color:var(--wa);box-shadow:inset 0 0 0 1px rgba(251,191,36,.4)}
-.sia-vd.v2{background:rgba(248,113,113,.16);color:var(--bad);box-shadow:inset 0 0 0 1px rgba(248,113,113,.45)}
+.sia-vd.v2{background:rgba(251,146,60,.13);color:#fb923c;box-shadow:inset 0 0 0 1px rgba(251,146,60,.45)}
+.sia-vd.v3{background:rgba(248,113,113,.16);color:var(--bad);box-shadow:inset 0 0 0 1px rgba(248,113,113,.45)}
 .sia-chips{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0;padding:0}
 .sia-chips li{border-radius:99px;padding:3px 10px;font-size:12px;font-weight:600;border:1px solid var(--bd)}
 .sia-chips .ok{color:var(--ok);border-color:rgba(52,211,153,.4)}
@@ -62,7 +63,7 @@
 
 /* ---- Perfil de cada login ---- */
 .sia-prof{--rc:var(--ok);display:flex;flex-direction:column;align-items:center;text-align:center}
-.sia-prof.s1{--rc:var(--wa)}.sia-prof.s2{--rc:var(--bad)}
+.sia-prof.s1{--rc:var(--wa)}.sia-prof.s2{--rc:#fb923c}.sia-prof.s3{--rc:var(--bad)}
 .sia-av{width:88px;height:88px;border-radius:50%;border:3px solid var(--rc);padding:3px;box-sizing:border-box;background:var(--card);box-shadow:0 0 0 5px color-mix(in srgb,var(--rc) 18%,transparent)}
 .sia-av svg{display:block;width:100%;height:100%;border-radius:50%}
 .sia-pn{margin-top:12px;font-size:17px}

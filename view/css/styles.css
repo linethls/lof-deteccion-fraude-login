@@ -527,12 +527,14 @@ table.res tr.best td:first-child::before{content:none}
 .vd-inicio{margin-top:14px;border:1px solid var(--bd);border-left-width:4px;border-radius:10px;padding:12px 14px;background:var(--soft)}
 .vd-inicio.v0{border-left-color:var(--ok)}
 .vd-inicio.v1{border-left-color:var(--wa)}
-.vd-inicio.v2{border-left-color:var(--bad)}
+.vd-inicio.v2{border-left-color:#fb923c}
+.vd-inicio.v3{border-left-color:var(--bad)}
 .vd-top{display:flex;gap:10px;align-items:center}
 .vd-top .i{width:28px;height:28px;margin:0}
 .vd-inicio.v0 .vd-top .i{color:var(--ok)}
 .vd-inicio.v1 .vd-top .i{color:var(--wa)}
-.vd-inicio.v2 .vd-top .i{color:var(--bad)}
+.vd-inicio.v2 .vd-top .i{color:#fb923c}
+.vd-inicio.v3 .vd-top .i{color:var(--bad)}
 .vd-top small{display:block;color:var(--mu);font-size:11px}
 .vd-top b{font-size:16px}
 .vd-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 8px;padding:0;list-style:none}
